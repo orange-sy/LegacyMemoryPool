@@ -1,25 +1,47 @@
-# 遗忘内存池 1.0.0
+<p align="center">
+  <img src="docs/media/hero.jpg" width="920" alt="遗忘内存池的赛博鱼缸。点阵鱼群游过深色水体，水草沿着海床生长。">
+</p>
 
-阵列停止运转前，一份未释放的内存镜像被留在了深处。后来，探针重新亮起，已经沉寂多年的数据还在黑暗里游动。你接手了一座观测站，也接手了这口鱼缸。
+# 遗忘内存池
 
-这是一个运行在 HoloCubic 上的赛博鱼缸养成游戏。鱼群在设备上游动，照料、布置、研究和收藏由设备托管的局域网网页管理，电脑、平板和手机均可打开。
+一款运行在 **HoloCubic** 上的赛博鱼缸养成游戏。鱼群在设备上游动。电脑、平板和手机连上同一局域网，就能打开控制台照料它们。
 
-## 下载安装
+**[下载 1.0.0 安装包](https://github.com/orange-sy/LegacyMemoryPool/releases/download/v1.0.0/LegacyMemoryPool-HoloCubic-1.0.0.zip)** · [发布页与校验文件](https://github.com/orange-sy/LegacyMemoryPool/releases/tag/v1.0.0) · [安装与回退](docs/INSTALL.md) · [给 agent 的部署提示词](docs/AGENT-DEPLOY.md)
 
-从 [v1.0.0 发布页](https://github.com/orange-sy/LegacyMemoryPool/releases/tag/v1.0.0) 下载 `LegacyMemoryPool-HoloCubic-1.0.0.zip`。解压后先打开 `START-HERE.html`，内有首次安装、0.25.14 旧档升级和小智 AI 配置步骤。
+> 阵列停止运转前，一份未释放的内存镜像被留在了深处。多年后，探针重新亮起，黑暗里还有东西在摆尾。你接手了一座观测站，也接手了这口鱼缸。
 
-- [安装注意事项](docs/INSTALL.md)包含 SD 卡路径、安装验收和故障恢复。
-- [给 agent 的部署提示词](docs/AGENT-DEPLOY.md)可整段复制，用于经读卡器或官方 DevTools 安装。
-- [源码构建](docs/BUILD.md)说明怎样从源码编译设备模块和打包。
+## 缸里的日常
 
-## 鱼缸里有什么
+投下一粒鱼食，等路过的小鱼吃过，再决定要不要收养它。鱼会按自己的脾气挑水层、光照和藏身处，礁蟹和蜗牛则住在海床上。换一丛草、一块礁石或一片底床，也会改变鱼缸的环境和来访鱼种。
 
-投喂路过的小鱼，等它吃过后收养它，再为它起名字。鱼的活跃、胆量、社交和好奇各不相同，会自己寻找偏好的水层、光照和藏身处。海床上的礁蟹和蜗牛也可以照料。更换草、礁石与底床会改变鱼缸环境，科技树可扩充席位，并解锁轮廓和全息像素成像。昼夜改变鱼群节律，鲸影等偶遇会经过鱼缸。
+<p align="center">
+  <img src="docs/media/whale-encounter.gif" width="560" alt="游戏中的鲸影偶遇。一头青色像素鲸从鱼群和水草后经过。">
+  <br><sub>鲸影偶尔经过。放一会儿，也许会看到别的动静。</sub>
+</p>
 
-「神奇海螺」是可选的小智 AI 接入。设备端负责唤醒和显示对话，小智服务负责联网问答。配好只读鱼缸工具后，也可以问它当前鱼群和游戏进度。
+## 打开观测站
+
+从字符到轮廓，再到全息像素，科技树让你逐步看清鱼群。图鉴记录遇见过的物种和色型，收藏仓则留着那些已经有名字的鱼。
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/media/research.jpg" alt="遗忘内存池局域网控制台的科技树，带前置节点与连接线。"><br><b>科技树</b><br><sub>沿连线查看成像、设备和席位升级</sub></td>
+    <td width="50%" align="center"><img src="docs/media/atlas.jpg" alt="遗忘内存池鱼类图鉴，显示彩色物种卡和词条筛选。"><br><b>图鉴</b><br><sub>按水域、偏好与稀有度筛选</sub></td>
+  </tr>
+</table>
+
+配好小智 AI 后，还可以对着设备说「神奇海螺」。接上只读鱼缸工具，它会先查鱼缸，再回答鱼群或游戏进度相关的问题。
+
+## 第一次打开鱼缸
+
+1. 下载并解压发布包，打开 `START-HERE.html`。安装已在 HoloCubic 原厂系统 **1.213** 验证。
+2. 将包里的 `pool` 放到 SD 卡的 `apps/`。也可以通过原厂 DevTools 安装。已有 **0.25.14** 存档时，先备份并沿用旧版目录。
+3. 在启动器打开「遗忘内存池」。前倾设备约一秒，状态页会给出局域网控制台的网址和二维码。
+
+[安装注意事项](docs/INSTALL.md) · [复制 agent 部署提示词](docs/AGENT-DEPLOY.md)
 
 ## 源码和许可
 
-`firmware/core` 是游戏、成像和状态逻辑，`firmware/host` 是设备适配层，`device/pool` 包含 Lua 应用和局域网网页。`assets` 包含美术和生成脚本，`training` 包含唤醒模型训练代码。应用构建使用发行中的量化唤醒权重。
+`firmware/core` 包含游戏与渲染，`firmware/host` 对接 HoloCubic，`device/pool` 包含 Lua 应用和局域网界面。`assets` 收录美术和生成脚本，`training` 提供唤醒模型训练代码。
 
-本项目原创代码采用 GPL-3.0 许可。字体和二维码组件按各自的许可提供。查看 [GPL-3.0](LICENSE) 和 [第三方组件说明](NOTICE.md)。
+原创代码按 GPL-3.0 开放。第三方字体和二维码组件保留各自的许可。 [源码构建](docs/BUILD.md) · [GPL-3.0](LICENSE) · [第三方组件说明](NOTICE.md)
