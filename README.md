@@ -6,7 +6,7 @@
 
 一款运行在 **HoloCubic** 上的赛博鱼缸养成游戏。鱼群在设备上游动。电脑、平板和手机连上同一局域网，就能打开控制台照料它们。
 
-**[下载 1.0.0 安装包](https://github.com/orange-sy/LegacyMemoryPool/releases/download/v1.0.0/LegacyMemoryPool-HoloCubic-1.0.0.zip)** · [发布页与校验文件](https://github.com/orange-sy/LegacyMemoryPool/releases/tag/v1.0.0) · [安装与回退](docs/INSTALL.md) · [给 agent 的部署提示词](docs/AGENT-DEPLOY.md)
+**[下载 1.0.0 安装包](https://github.com/orange-sy/LegacyMemoryPool/releases/download/v1.0.0/LegacyMemoryPool-HoloCubic-1.0.0.zip)** · [发布页与校验文件](https://github.com/orange-sy/LegacyMemoryPool/releases/tag/v1.0.0) · [安装与回退](docs/INSTALL.md) · [WorkBuddy 安装提示词 · 只填 IP](docs/AGENT-DEPLOY.md)
 
 > 阵列停止运转前，一份未释放的内存镜像被留在了深处。多年后，探针重新亮起，黑暗里还有东西在摆尾。你接手了一座观测站，也接手了这口鱼缸。
 
