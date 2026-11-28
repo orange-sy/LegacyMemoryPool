@@ -6,4 +6,4 @@ entry = main.lua
 allow_webui = true
 icon = main.png
 category = media
-version = 1.0.0
+version = 1.0.1

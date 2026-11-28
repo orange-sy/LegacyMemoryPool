@@ -55,6 +55,8 @@ for _,b in ipairs(slots) do
     durable=true;break
   end
 end
+local startupOffline=durable and core.offlineAward~=nil
+local offlineNotice
 local function writeSlot(payload,old,id,result,names,verify)
   if type(payload)~="string" or #payload==0 then return end
   local embedded=names and string.pack("<I2",#names)..names or ""
@@ -69,8 +71,14 @@ local function writeSlot(payload,old,id,result,names,verify)
 end
 local function persist()
   if pendingLabels and labels and labels.flush() then pendingLabels=nil end
-  if writeSlot(core.save(),receipts,lastRequest,outcome,pendingLabels) then
-    generation=generation+1;durable=true;core.saved();return true
+  if core.offlineCheckpoint and not startupOffline then core.offlineCheckpoint(stationClock.epoch() or 0) end
+  if writeSlot(core.save(),receipts,lastRequest,outcome,pendingLabels,offlineNotice~=nil) then
+    generation=generation+1;durable=true;core.saved()
+    if offlineNotice~=nil then
+      core.voiceCaption("离线获取 "..offlineNotice.." 份样本")
+      offlineNotice=nil
+    end
+    return true
   end
 end
 local function reply(b) ipc.send("pool-link","out",b) end
@@ -361,6 +369,7 @@ local function manageSave(action,payload,newNames)
     core.discardStagedSave();return nil,"503 Service Unavailable"
   end
   core.commitStagedSave()
+  startupOffline,offlineNotice=false,nil
   generation,lastRequest,outcome,receipts,durable=generation+1,id,2,{},true
   shellId,shellResult=nil,nil
   labels.adopt(replacement)
@@ -545,6 +554,7 @@ local function audio(enabled,readMic)
   return true
 end
 local timer=tmr.create()
+local openedAt=core.millis()
 local idle=false
 local lastSense,lastFrame,lastLan,lastMcp,wasInVoice,failedSave
 timer:alarm(10,tmr.ALARM_AUTO,function()
@@ -593,6 +603,14 @@ timer:alarm(10,tmr.ALARM_AUTO,function()
       publishGame()
     end
     if lan and (not lastLan or elapsed(now,lastLan)>=1000) then lastLan=now;lan.tick();stationClock.tick() end
-    if (not failedSave or elapsed(now,failedSave)>=2000) and core.due()==1 and not persist() then failedSave=now end
+    if startupOffline then
+      local epoch=stationClock.epoch()
+      if epoch or elapsed(now,openedAt)>=5000 then
+        offlineNotice=core.offlineAward(epoch or 0)
+        startupOffline=false
+      end
+    end
+    if (not failedSave or elapsed(now,failedSave)>=2000) and
+        (offlineNotice~=nil or core.due()==1) and not persist() then failedSave=now end
   end
 end)

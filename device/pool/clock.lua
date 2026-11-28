@@ -48,5 +48,5 @@ return function(core,fs,rtc,zonePath)
     return status()
   end
   tick()
-  return {tick=tick,status=status,sync=sync}
+  return {tick=tick,status=status,sync=sync,epoch=epochNow}
 end

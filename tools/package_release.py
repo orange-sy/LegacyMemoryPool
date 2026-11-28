@@ -1,4 +1,4 @@
-"""Package only the files needed by the HoloCubic 1.0.0 release."""
+"""Package only the files needed by the HoloCubic application release."""
 
 from hashlib import sha256
 from pathlib import Path

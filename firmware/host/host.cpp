@@ -894,6 +894,9 @@ static int stageSave(lua_State *L){
     if(!stagedSave){host.heap.free(memory);return 0;}
     if(pool->tank.enabled)hq::enableTank(*stagedSave);
     if(size && !hq_restore(stagedSave,source,size)){discardStagedSave(L);return 0;}
+    // An imported backup starts a new timeline rather than replaying its offline interval.
+    stagedSave->tank.offlineAt=0;
+    hq::tankCheckpoint(*stagedSave,hq::utc(*pool));
     const auto bytes=hq_save(stagedSave,scratch.save,sizeof scratch.save);
     if(!bytes){discardStagedSave(L);return 0;}
     return binary(L,scratch.save,bytes);
@@ -917,6 +920,8 @@ static int save(lua_State *L){size_t n=hq_save(pool,scratch.save,sizeof scratch.
     return (n && n<=sizeof scratch.save)?binary(L,scratch.save,n):0;}
 static int due(lua_State *L){return result(L,hq_save_due(pool));}
 static int saved(lua_State *){hq_saved(pool);return 0;}
+static int offlineCheckpoint(lua_State *L){hq::tankCheckpoint(*pool,number(L,1));return 0;}
+static int offlineAward(lua_State *L){return result(L,hq::tankCollectOffline(*pool,number(L,1)));}
 static int enableTank(lua_State *) {
     hq::enableTank(*pool);
     return 0;
@@ -982,6 +987,8 @@ EXPORT int32_t module_luaopen_v1(void *,lua_State *L){
     host.lua.pushcfunction(L,tankCollection);host.lua.setfield(L,-2,"collection");
     host.lua.pushcfunction(L,enrichment);host.lua.setfield(L,-2,"enrichment");
     host.lua.pushcfunction(L,tankProgression);host.lua.setfield(L,-2,"tankProgression");
+    host.lua.pushcfunction(L,offlineCheckpoint);host.lua.setfield(L,-2,"offlineCheckpoint");
+    host.lua.pushcfunction(L,offlineAward);host.lua.setfield(L,-2,"offlineAward");
     host.lua.pushcfunction(L,storyWake);host.lua.setfield(L,-2,"storyWake");
     host.lua.pushcfunction(L,playthings);host.lua.setfield(L,-2,"playthings");
     host.lua.pushcfunction(L,canName);host.lua.setfield(L,-2,"canName");

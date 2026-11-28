@@ -1,4 +1,4 @@
-# 从源码构建 1.0.0
+# 从源码构建 1.0.1
 
 HoloCubic 的入口是 `device/pool/main.lua`，浏览器代码位于 `device/pool/web`。`device/build.ps1` 将 C++ 核心和厂商 ABI 适配编译为 ESP32-S3 的 `pool.so`，再打成 SD 卡应用 ZIP 和可直接分发的安装包。字体、图鉴和模型的生成输入随源码提供。现成的量化唤醒权重可直接参与构建。
 
@@ -11,7 +11,7 @@ HoloCubic 的入口是 `device/pool/main.lua`，浏览器代码位于 `device/po
    .\device\build.ps1
    ```
 
-3. 查看 `release/LegacyMemoryPool-SD.zip`、`release/LegacyMemoryPool-HoloCubic-1.0.0.zip` 和 `release/SHA256SUMS.txt`。分发包带离线安装说明、agent 提示词和可选小智补丁。请按 [安装说明](INSTALL.md) 到设备上验收。
+3. 查看 `release/LegacyMemoryPool-SD.zip`、`release/LegacyMemoryPool-HoloCubic-1.0.1.zip` 和 `release/SHA256SUMS.txt`。分发包带离线安装说明、agent 提示词和可选小智补丁。请按 [安装说明](INSTALL.md) 到设备上验收。
 
 ## 修改资源与唤醒模型
 

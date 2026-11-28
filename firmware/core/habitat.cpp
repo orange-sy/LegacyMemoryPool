@@ -3,6 +3,7 @@
 #include "local_environment.h"
 #include "habitat_db.h"
 #include "layout.h"
+#include "tank.h"
 
 namespace hq {
 static_assert(sizeof(speciesTargets)/sizeof(*speciesTargets)==HQ_SPECIES &&
@@ -75,14 +76,15 @@ unsigned completeArchives(const HqEngine &e) {
 }
 
 void tickFeeder(HqEngine &e) {
-    if (!(e.shopActive & (1u << HQ_FEEDER_ITEM)) || e.now - e.lastFeederCheck < feederPeriodMs)
+    const unsigned interval=e.tank.enabled?tankAppetitePeriodMs:feederPeriodMs;
+    if (!(e.shopActive & (1u << HQ_FEEDER_ITEM)) || e.now - e.lastFeederCheck < interval)
         return;
     // Start a fresh cycle, including after a suspended host resumes.
     e.lastFeederCheck = e.now;
     for (const auto &pellet : e.food) if (pellet.live) return;
     for (unsigned i = 0; i < e.count; ++i) {
-        if (e.fish[i].arrived && !e.fish[i].leaving) {
-            dispenseFood(e, 0, feederPortion);
+        if (e.fish[i].arrived && !e.fish[i].leaving && (!e.tank.enabled || e.fish[i].satiety<70)) {
+            dispenseFood(e, 0, e.tank.enabled?1:feederPortion);
             return;
         }
     }

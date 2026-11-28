@@ -90,7 +90,7 @@ uint32_t checksum(const uint8_t *data, unsigned length) {
 void writeTank(Writer &w,const HqEngine &e) {
     const auto &t=e.tank;
     const auto *start=w.p;
-    w.u32(0x384b4e54); // TNK8
+    w.u32(0x394b4e54); // TNK9
     w.u8(t.research);w.u8(t.mute);w.u8(t.installed);
     w.u8(t.ruleEnabled);w.u8(t.ruleSpecies);w.u8(t.ruleRarity);w.u8(t.ruleShiny);w.u8(t.ruleTrait);
     w.u16(t.decorOwned);
@@ -121,6 +121,7 @@ void writeTank(Writer &w,const HqEngine &e) {
         w.u32(a.id);w.u32(a.growth);w.u32(a.remaining);
         w.u8(a.state);w.u8(a.satiety);w.u8(a.trust);w.u8(a.meals);
     }
+    w.u32(t.appetiteElapsedMs);w.u32(t.rationElapsedMs);w.u32(t.offlineAt);w.u8(t.offlineTier);
     w.u32(checksum(start,hq::tankSaveBytes-bytes-4));
 }
 struct TankHeader {
@@ -154,7 +155,8 @@ hq::TankPresetData readTankPreset(Reader &r){
     return preset;
 }
 bool validTank(const uint8_t *start,unsigned tankBytes,uint32_t nextId,unsigned owned,unsigned active,Reader residents) {
-    const bool hasBenthic=tankBytes==hq::tankSaveBytes;
+    const bool hasOffline=tankBytes==hq::tankSaveBytes;
+    const bool hasBenthic=hasOffline || tankBytes==hq::tankBenthicSaveBytes;
     const bool hasSpeech=hasBenthic || tankBytes==hq::tankSpeechSaveBytes;
     const bool hasProgress=hasSpeech || tankBytes==hq::tankProgressSaveBytes;
     const bool hasPlaythings=hasProgress || tankBytes==hq::tankPlaySaveBytes;
@@ -162,7 +164,7 @@ bool validTank(const uint8_t *start,unsigned tankBytes,uint32_t nextId,unsigned 
     const bool hasFertilizer=hasAchievements || tankBytes==hq::tankFertilizerSaveBytes;
     const unsigned hashed=tankBytes-bytes-4;
     Reader r{start},tail{start+hashed};
-    const uint32_t expectedMagic=hasBenthic?0x384b4e54:hasSpeech?0x374b4e54:hasProgress?0x364b4e54:hasPlaythings?0x354b4e54:hasAchievements?0x344b4e54:hasFertilizer?0x334b4e54:0x324b4e54;
+    const uint32_t expectedMagic=hasOffline?0x394b4e54:hasBenthic?0x384b4e54:hasSpeech?0x374b4e54:hasProgress?0x364b4e54:hasPlaythings?0x354b4e54:hasAchievements?0x344b4e54:hasFertilizer?0x334b4e54:0x324b4e54;
     if(tail.u32()!=checksum(start,hashed) || r.u32()!=expectedMagic)return false;
     const auto t=readTankHeader(r);
     if(t.research>15 || t.mute>1 || t.ruleEnabled>1 || t.ruleRarity>3 || t.ruleShiny>1 ||
@@ -218,7 +220,7 @@ bool validTank(const uint8_t *start,unsigned tankBytes,uint32_t nextId,unsigned 
     if(hasProgress){
         const unsigned growth=r.u8(),ownedRelics=r.u8(),activeRelics=r.u8(),filter=r.u8();
         const unsigned shards=r.u8(),milestones=r.u8(),remainder=r.u32(),exchange=r.u32();
-        if(growth>63 || (activeRelics&~ownedRelics) || filter>4 || shards>13 || milestones>6 ||
+        if(growth>>hq::OfflineSampling || (activeRelics&~ownedRelics) || filter>4 || shards>13 || milestones>6 ||
            remainder>=hq::incomeUnit || (exchange && (exchange>=nextId || !(growth&(1u<<hq::AlienRelay)))))return false;
         for(unsigned i=0;i<HQ_TANK_PRESETS;++i)if(r.u8()&~ownedRelics)return false;
     }
@@ -250,6 +252,10 @@ bool validTank(const uint8_t *start,unsigned tankBytes,uint32_t nextId,unsigned 
             }
             seenIds[i]=id;
         }
+    }
+    if(hasOffline){
+        const auto appetite=r.u32(),ration=r.u32(),epoch=r.u32();
+        if(appetite>=hq::tankAppetitePeriodMs || ration>=hq::tankRationPeriodMs || (epoch && epoch<hq::firstWallEpoch) || r.u8()>hq::offlineTierCount)return false;
     }
     return true;
 }
@@ -301,12 +307,17 @@ void restoreTank(const uint8_t *start,unsigned tankBytes,HqEngine &e){
         t.benthic[i]={};
         t.benthic[i].remaining=hq::benthicInterval(i);
     }
-    if(tankBytes==hq::tankSaveBytes){
+    if(tankBytes>=hq::tankBenthicSaveBytes){
         t.benthicSeen=r.u8();t.benthicKept=r.u8();
         for(auto &a:t.benthic){
             a.id=r.u32();a.growth=r.u32();a.remaining=r.u32();
             a.state=r.u8();a.satiety=r.u8();a.trust=r.u8();a.meals=r.u8();
         }
+    }
+    t.appetiteElapsedMs=t.rationElapsedMs=t.offlineAt=0;
+    t.offlineTier=0;
+    if(tankBytes==hq::tankSaveBytes){
+        t.appetiteElapsedMs=r.u32();t.rationElapsedMs=r.u32();t.offlineAt=r.u32();t.offlineTier=r.u8();
     }
 }
 }
@@ -369,7 +380,7 @@ size_t hq_save(const HqEngine *e, void *data, size_t capacity) {
 
 int hq_restore(HqEngine *e, const void *data, size_t size) {
     const unsigned tankBytes=static_cast<unsigned>(size);
-    const bool singleTank=size==hq::tankSaveBytes || size==hq::tankSpeechSaveBytes || size==hq::tankProgressSaveBytes || size==hq::tankPlaySaveBytes || size==hq::tankMedalSaveBytes ||
+    const bool singleTank=size==hq::tankSaveBytes || size==hq::tankBenthicSaveBytes || size==hq::tankSpeechSaveBytes || size==hq::tankProgressSaveBytes || size==hq::tankPlaySaveBytes || size==hq::tankMedalSaveBytes ||
         size==hq::tankFertilizerSaveBytes || size==hq::tankPreviousSaveBytes;
     if(singleTank!=e->tank.enabled)return 0;
     if(singleTank)size=bytes;

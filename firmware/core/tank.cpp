@@ -121,6 +121,7 @@ unsigned tankCapacity(unsigned tier) { return tier<4?capacityTiers[tier]:0; }
 void enableTank(HqEngine &e) {
     if(e.started || e.tank.enabled)return;
     e.tank.enabled=true;
+    e.foodStock[0]=tankStartingRations;
     e.tank.ruleSpecies=e.tank.ruleTrait=any;
     e.tank.ballDepth=1;
     for(unsigned i=0;i<benthicCount;++i)e.tank.benthic[i].remaining=benthicInterval(i);
@@ -130,16 +131,51 @@ void enableTank(HqEngine &e) {
 }
 unsigned tankResidents(const HqEngine &e){return 3+growthHas(e,ResidentFour)+growthHas(e,ResidentFive);}
 unsigned tankGuests(const HqEngine &e){return 1+growthHas(e,VisitorTwo)+growthHas(e,VisitorThree);}
+static unsigned adjustedIncome(const HqEngine &e,unsigned rate,unsigned count){
+    constexpr unsigned multiplier[]={100,100,100,100,90,82};
+    rate=rate*multiplier[count]/100;
+    if(has(e,3))rate=rate*110/100;
+    return rate;
+}
 unsigned tankIncomeRate(const HqEngine &e){
     unsigned rate=0,count=0;
     for(unsigned i=0;i<tankResidents(e);++i){
         const auto &f=e.fish[i];
         if(f.id && f.arrived && !f.leaving){rate+=rarityRates[fish_db[f.species].rarity];++count;}
     }
-    constexpr unsigned multiplier[]={100,100,100,100,90,82};
-    rate=rate*multiplier[count]/100;
-    if(has(e,3))rate=rate*110/100;
-    return rate;
+    return adjustedIncome(e,rate,count);
+}
+void tankCheckpoint(HqEngine &e,uint32_t epoch){
+    if(e.tank.enabled && epoch>=firstWallEpoch && epoch>e.tank.offlineAt)e.tank.offlineAt=epoch;
+}
+unsigned tankCollectOffline(HqEngine &e,uint32_t epoch){
+    const auto prior=e.tank.offlineAt;
+    if(!e.tank.enabled || epoch<firstWallEpoch || epoch<=prior)return 0;
+    tankCheckpoint(e,epoch);
+    if(!prior)return 0;
+
+    // Even without the sampling research, fish digest while the app is closed.
+    const uint32_t seconds=epoch-prior;
+    const uint32_t appetiteSeconds=tankAppetitePeriodMs/1000u;
+    const uint32_t fullAppetite=100u*appetiteSeconds;
+    const uint32_t hungerSeconds=seconds>fullAppetite?fullAppetite+seconds%appetiteSeconds:seconds;
+    tankElapsedAppetite(e,hungerSeconds*1000u);
+    if(!e.tank.offlineTier)return 0;
+
+    // The restored roster also works before the first simulation frame.
+    unsigned rate=0,count=0;
+    for(unsigned i=0;i<tankResidents(e);++i){
+        const auto &fish=e.individuals[0][i];
+        if(fish.id){rate+=rarityRates[fish_db[fish.species].rarity];++count;}
+    }
+    const auto &research=offlineResearch[e.tank.offlineTier-1];
+    const uint32_t maximum=research.hours*3600u;
+    const uint32_t elapsed=seconds>maximum?maximum:seconds;
+    unsigned earned=elapsed*adjustedIncome(e,rate,count)*research.percent/600000u;
+    if(earned>research.cap)earned=research.cap;
+    if(earned>UINT32_MAX-e.samples)earned=UINT32_MAX-e.samples;
+    e.samples+=earned;
+    return earned;
 }
 void tickTankEconomy(HqEngine &e,uint32_t runtime){
     auto &t=e.tank;
@@ -182,6 +218,14 @@ void tankProgress(const HqEngine &e,uint8_t *out){
     }
     out[75]=t.scheduleTempo*100+.5f;
     out[76]=t.nightQuiet*100+.5f;
+    out[77]=t.offlineTier;
+    for(unsigned i=0;i<offlineTierCount;++i){
+        const auto &research=offlineResearch[i];
+        auto *row=out+78+6*i;
+        row[0]=research.gate;encodeCount(row+1,research.price);
+        row[3]=research.percent;row[4]=research.hours;row[5]=research.cap;
+    }
+    out[96]=tankRationMinutes;out[97]=tankBasicFoodLimit;out[98]=tankFoodPack;out[99]=tankFoodCapacity;
 }
 namespace {
 unsigned exchangeCandidate(const HqEngine &e,uint32_t id) {
@@ -515,12 +559,19 @@ int tankCommand(HqEngine &e,unsigned op,const uint8_t *p,unsigned size) {
         markMatchingGuests(e);
         break;
     case TankResearchBuy:
-        if(size!=1 || p[0]>=4+6 || !has(e,0))return 0;
+        if(size!=1 || p[0]>=4+OfflineSampling+offlineTierCount || !has(e,0))return 0;
         if(p[0]<4){
             if(tankHas(e,p[0]))return 0;
             t.research|=1u<<p[0];
         }else{
             const unsigned node=p[0]-4;
+            if(node>=OfflineSampling){
+                const unsigned tier=node-OfflineSampling;
+                const auto &study=offlineResearch[tier];
+                if(t.offlineTier!=tier || __builtin_popcount(e.discovered)<study.gate || e.samples<study.price)return 0;
+                e.samples-=study.price;++t.offlineTier;
+                break;
+            }
             if(growthHas(e,node) || __builtin_popcount(e.discovered)<growthGates[node] ||
                e.samples<growthPrices[node])return 0;
             if(node>ResidentFour && node<=VisitorThree && !growthHas(e,node-1))return 0;

@@ -56,6 +56,8 @@ struct TankData {
     uint8_t playOwned, playActive, ballDepth;
     uint8_t growthTech, relicOwned, relicActive, filter, shards, shardMilestones;
     uint32_t incomeRemainder, exchangeId, audioBeatAt;
+    uint32_t appetiteElapsedMs, rationElapsedMs, offlineAt;
+    uint8_t offlineTier;
     uint8_t audioBeatStrength;
     uint8_t speechOwned, speechActive, speechHead, speechRecent[16];
     float scheduleTempo, nightQuiet, dayWarmth, dayLight, dayQuiet;

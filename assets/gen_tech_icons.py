@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-atlas = Image.new("RGB", (192, 288))
+atlas = Image.new("RGB", (192, 336))
 colors = ("#91ecde", "#a6cdfc", "#f2c087", "#ceadf8")
 
 
@@ -129,15 +129,21 @@ def draw_icon(kind):
         line([(16,16),(23,13),(25,8)], ink)
         for dot in ((7,9),(15,6),(24,6),(26,4),(12,9)):
             d.point(dot, pale)
-    else:
+    elif kind==21:
         oval((6, 11, 26, 18), dim)
         oval((12, 6, 20, 13))
         line([(13,18),(8,25)], ink)
         line([(19,18),(25,25)], ink)
         fish(13,23)
+    else:
+        oval((5,6,23,24),dim)
+        line([(14,10),(14,16),(19,16)],pale)
+        for index in range(kind-21):
+            x=14+index*5
+            box((x,23,x+3,26),pale)
     return im.resize((48, 48), Image.Resampling.NEAREST)
 
 
-for index in range(22):
+for index in range(25):
     atlas.paste(draw_icon(index), (index % 4 * 48, index // 4 * 48))
 atlas.save(ROOT / "device/pool/web/tech-icons.png", optimize=True)

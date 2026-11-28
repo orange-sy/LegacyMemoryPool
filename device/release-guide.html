@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>遗忘内存池 1.0.0 安装与配置</title>
+  <title>遗忘内存池 1.0.1 安装与配置</title>
   <style>
     :root { color-scheme: light dark; --bg: #f2f7f5; --sheet: #fff; --ink: #152e2a; --soft: #465e57; --line: #c5d8d0; --link: #006555; --well: #e7f1ed; }
     @media (prefers-color-scheme: dark) { :root { --bg: #0c1b1d; --sheet: #142426; --ink: #ecf6f0; --soft: #b6ccc3; --line: #395651; --link: #90e2cf; --well: #1d3433; } }
@@ -34,8 +34,8 @@
 <body>
 <main>
   <header>
-    <h1>遗忘内存池 1.0.0</h1>
-    <p>在 HoloCubic 上观赏鱼群，用同一局域网里的电脑、平板或手机投喂、布置和管理收藏。1.0.0 加入了底栖生物养成、鱼群主动择居，以及新的观测站档案。</p>
+    <h1>遗忘内存池 1.0.1</h1>
+    <p>在 HoloCubic 上观赏鱼群，用同一局域网里的电脑、平板或手机投喂、布置和管理收藏。1.0.1 调整了饱食、鱼食和样本的节奏，并加入了三级离线采样研究。</p>
     <p>请先解压整个 ZIP，再打开这份说明。鱼缸已在 HoloCubic 原厂系统 1.213 上验证。小智 AI 可选。</p>
     <nav aria-label="安装与配置目录">
       <a href="#install">首次安装</a>
@@ -58,7 +58,7 @@
 
   <section id="upgrade">
     <h2>旧档升级</h2>
-    <p>已在实机验证从 <strong>0.25.14 升级到 1.0.0</strong>。更早的内部版本，以及旧 Windows、Android 或蓝牙版的存档，迁移尚未验证，请保留原件。</p>
+    <p>支持将 <strong>1.0.0 或 0.25.14</strong> 的旧档升级到 1.0.1。更早的内部版本，以及旧 Windows、Android 或蓝牙版的存档，迁移尚未验证，请保留原件。</p>
     <ol>
       <li>先在旧版网页打开「更多 → 设置 → 存档管理」，点「导出存档」并保管下载的 JSON。如果旧版没有这个按钮，继续备份整个应用目录。</li>
       <li>退出旧版并备份 SD 卡上原来的鱼缸应用目录。目录通常叫 <code>pool</code> 或 <code>pool-collection</code>。其中的两个 <code>pool-collection-save-*</code>、<code>pool-labels-*</code>、<code>pool-timezone.txt</code> 和 <code>pool-level.dat</code> 如果存在，一并保留。</li>
@@ -129,7 +129,7 @@ if ($LASTEXITCODE -eq 0) { git -C $service apply $patch }</code></pre>
       <li><strong>按钮可以问答，喊唤醒词没有反应。</strong> 检查兼容补丁和「启用后台唤醒」开关。在鱼缸网页「海螺 → 语音诊断」分别测试麦克风和本地唤醒。</li>
     </ul>
   </section>
-  <footer>遗忘内存池 · HoloCubic 1.0.0。字体和二维码组件许可见 <code>pool/licenses/</code>。</footer>
+  <footer>遗忘内存池 · HoloCubic 1.0.1。字体和二维码组件许可见 <code>pool/licenses/</code>。</footer>
 </main>
 </body>
 </html>

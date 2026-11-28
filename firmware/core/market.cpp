@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "habitat_db.h"
+#include "tank.h"
 
 namespace hq {
 static_assert(sizeof(propRules)/sizeof(*propRules)==HQ_PROPS && sizeof(foodRules)/sizeof(*foodRules)==HQ_FOODS,
@@ -10,6 +11,17 @@ unsigned initialRations() { return startingRations; }
 unsigned grazingPreference(unsigned species) { return species < HQ_SPECIES ? grazeLevels[species] : 0; }
 
 void tickRations(HqEngine &e,uint32_t elapsed) {
+    if(e.tank.enabled){
+        auto &accumulated=e.tank.rationElapsedMs;
+        if(e.foodStock[0]>=tankBasicFoodLimit){accumulated=0;return;}
+        const unsigned partial=accumulated+elapsed%tankRationPeriodMs;
+        const unsigned earned=elapsed/tankRationPeriodMs+partial/tankRationPeriodMs;
+        const unsigned room=tankBasicFoodLimit-e.foodStock[0];
+        e.foodStock[0]+=earned<room?earned:room;
+        accumulated=earned<room?partial%tankRationPeriodMs:0;
+        if(earned)e.dirty=true;
+        return;
+    }
     const unsigned vacancies=foodRules[0].capacity-e.foodStock[0];
     if(!vacancies) {
         e.rationRemainderMs=0;
@@ -88,8 +100,11 @@ int hq_trade(HqEngine *e,unsigned category,unsigned item,unsigned action) {
             if(action==HQ_SHOP_BUY) {
                 const auto &food=hq::foodRules[item];
                 cost=food.price*(e->tank.enabled?2u:1u);
-                if(e->samples<cost || e->foodStock[item]+food.pack>food.capacity) return 0;
-                e->foodStock[item]+=food.pack;
+                const unsigned pack=e->tank.enabled?hq::tankFoodPack:food.pack;
+                const unsigned capacity=e->tank.enabled?(!item?hq::tankBasicFoodLimit:hq::tankFoodCapacity):food.capacity;
+                if(e->samples<cost || e->foodStock[item]+pack>capacity) return 0;
+                e->foodStock[item]+=pack;
+                if(e->tank.enabled && !item && e->foodStock[0]>=hq::tankBasicFoodLimit)e->tank.rationElapsedMs=0;
                 if(!item && e->foodStock[0]==food.capacity) e->rationRemainderMs=0;
             } else {
                 if(!hq_food_available(e,item)) return 0;

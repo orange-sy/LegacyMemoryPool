@@ -2,7 +2,7 @@
 return function(core,dir,command,xiaozhi,calibrateLevel,clock,wake,mic,labels,manageSave)
   local id=dir:match("/([^/]+)$") or "pool"
   local urlBase="/"..id.."/"
-  local version=core.collection and "1.0.0" or core.tank and "0.13.0" or "0.12.0"
+  local version=core.collection and "1.0.1" or core.tank and "0.13.0" or "0.12.0"
   local registered,sessions={},{}
   local ip
   local function elapsed(start) return (core.millis()-start)&0xffffffff end

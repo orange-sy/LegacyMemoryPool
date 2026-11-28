@@ -60,6 +60,8 @@ const installedSuiteCount = (origin) =>
 const decorPositions = ["底材", "礁石", "海草"];
 const equipmentSlots = [0,1,2,0,1,2,3,4];
 const equipmentPower = [2,2,1,1,1,2,2,1];
+const equipmentEffect = (id) => progression?.length>=100 && id===6
+  ? "每 15 分钟检查一次饥饿状态。有鱼饱食度低于 70，且水中没有余饵时投 1 粒。" : C.shopEffects[id];
 const operatingPower = (id) => {
   const position = [0, 1, 3].indexOf(id);
   return Math.max(1, equipmentPower[id] + (position < 0 ? 0 : (s[201 + position] >> 3) - 1));
@@ -305,7 +307,7 @@ async function poll(force = false) {
     benthic = v.benthic ? bytes(v.benthic,26) : null;
     habitatProfiles = v.habitatProfiles ? bytes(v.habitatProfiles,64) : null;
     playthings = v.play ? bytes(v.play,6) : null;
-    progression = v.progression ? bytes(v.progression,77) : null;
+    progression = v.progression ? bytes(v.progression,v.progression.length===200?100:77) : null;
     if (v.enrichment) enrichment = bytes(v.enrichment,v.enrichment.length/2);
     events = (v.events || []).map((e) => bytes(e, 12));
     achievementFlags = v.achievements || 0;
@@ -499,6 +501,7 @@ function overview() {
   if (tank) {
     if(progression){
       put(host,"p","注册席 "+progression[1]+"/5 · 访客席 "+progression[2]+"/3 · 产出 "+(le16(progression,8)/100).toFixed(2)+" 样本／分钟");
+      if(progression.length>=100)put(host,"small","在线与离线每 15 分钟减少 1 点饱食度。");
     }
     const residents = section("注册鱼席位");
     const fullStore = le16(tank, 21) >= le16(tank, 19);
@@ -1035,6 +1038,14 @@ function researchNodes() {
       owned:has(progression[0],index),ready:nodes[parent].owned && !needsImaging && progression[7]>=gate && money()>=price,
       price,gate,needsImaging,opcode:tankOp.research,payload:[4+index]});
   });
+  if(progression?.length>=100) ["I","II","III"].forEach((tier,index)=>{
+    const at=78+6*index, id=22+index, parent=index?id-1:0;
+    const gate=progression[at], price=le16(progression,at+1);
+    const effect=`鱼缸关闭后按挂机速度的 ${progression[at+3]}% 采样，最多计 ${progression[at+4]} 小时，单次上限 ${progression[at+5]} 份。`;
+    nodes.push({id,name:"离线采样 "+tier,parent,row:12,branch:"归档采样",effect,
+      owned:progression[77]>index,ready:nodes[parent].owned && progression[7]>=gate && money()>=price,
+      price,gate,opcode:tankOp.research,payload:[10+index]});
+  });
   return nodes;
 }
 
@@ -1084,7 +1095,7 @@ function techTree() {
   const board = put(viewport, "div", null, "research-board");
   const paths = put(board, "canvas", null, "research-paths");
   paths.setAttribute("aria-hidden", "true");
-  const width = progression?1420:952, height = progression?810:620, stepX = 234, stepY = 63, cardWidth = 208;
+  const width = progression?1420:952, height = progression?.length>=100?882:progression?810:620, stepX = 234, stepY = 63, cardWidth = 208;
   board.style.width=width+"px";board.style.height=height+"px";
   paths.width = width; paths.height = height;
   const ink = paths.getContext("2d");
@@ -1226,16 +1237,20 @@ function market(inventory) {
     if (tank) algaeCard(g, !inventory);
     C.foodNames.forEach((name, i) => {
       const price=C.foodPrices[i]*(tank?2:1);
-      let box = tile(g, name, C.foodEffects[i], "库存 " + s[139 + i] + " / " + C.foodCapacity[i]);
+      const pacing=progression?.length>=100;
+      const capacity=pacing?progression[i?99:97]:C.foodCapacity[i];
+      const pack=pacing?progression[98]:C.foodPack[i];
+      const effect=pacing && !i ? `每在线 ${progression[96]} 分钟补 1 粒，满 ${capacity} 粒暂停补给。自动喂食机从这里取粮。` : C.foodEffects[i];
+      let box = tile(g, name, effect, "库存 " + s[139 + i] + " / " + capacity);
       product(box, "food", i, 4);
-      if (!i) put(box, "p", "每运行 " + C.rationSeconds + " 秒自动补充 " + C.rationGrant + " 粒。");
+      if (!i && !pacing) put(box, "p", "每运行 " + C.rationSeconds + " 秒自动补充 " + C.rationGrant + " 粒。");
       if (!inventory)
         action(
           box,
-          "买 " + C.foodPack[i] + " 粒 · " + price + " 样本",
+          "买 " + pack + " 粒 · " + price + " 样本",
           10,
           [2, i, 0],
-          known(11) && money() >= price && s[139 + i] + C.foodPack[i] <= C.foodCapacity[i],
+          known(11) && money() >= price && s[139 + i] + pack <= capacity,
         );
       else
         action(
@@ -1264,7 +1279,7 @@ function market(inventory) {
     const box = tile(
       g,
       name,
-      (prop ? C.propEffects : C.shopEffects)[i],
+      prop ? C.propEffects[i] : equipmentEffect(i),
       owned ? ((tank && !prop ? has(tank[9], i) : installed) ? "已安装" : "已入库") : "待购置",
     );
     product(box, prop ? "prop" : "device", i, names.length);
@@ -1508,7 +1523,7 @@ function tankLayout() {
     const candidates = equipmentSlots.flatMap((key, i) => key === slot && has(s[124], i) ? [i] : []);
     const item = candidates.find((id) => has(tank[9], id));
     const state = slot >= tank[11] ? "尚未解锁" : item === undefined ? "空槽" : has(tank[10], item) ? "运行中" : "已安装 · 关机";
-    const card = tile(slots, name, item === undefined ? null : C.shopNames[item] + " · " + C.shopEffects[item], state);
+    const card = tile(slots, name, item === undefined ? null : C.shopNames[item] + " · " + equipmentEffect(item), state);
     if (item !== undefined) tankDeviceActions(card, item);
     else if (slot < tank[11] && candidates.length) {
       const choice = select(card, "选择设备", candidates.map((id) => [id, C.shopNames[id]]), candidates[0]);

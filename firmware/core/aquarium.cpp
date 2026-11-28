@@ -150,7 +150,7 @@ void snapshot(HqEngine &e, const Fish &f, uint8_t kind) {
     e.events[e.eventHead] = {e.synced ? utc(e) : e.now / 1000, f.species, e.region, kind, static_cast<uint8_t>(displayed(e,f,0) | (kind==2 ? (f.sync>=100 ? 4 : form(f.sync))<<4 : 0))};
     e.eventHead = (e.eventHead + 1) % HQ_EVENTS;
     if (e.eventCount < HQ_EVENTS) ++e.eventCount;
-    if (kind <= 2) e.samples += kind == 2 ? 2 : 1 + rarity;
+    if (kind <= 2) e.samples += e.tank.enabled ? (kind == 2 ? 1 : 1 + rarity/2) : (kind == 2 ? 2 : 1 + rarity);
     e.dirty = true;
     e.urgent = true;
     
@@ -256,7 +256,8 @@ void spawn(HqEngine &e, Fish &f, unsigned slot, bool visible, bool resume=false)
         unsigned draw=random(e,100);
         auto variant=static_cast<uint8_t>(draw<60?0:draw<90?1:2);
         auto shiny=static_cast<uint8_t>(random(e,has(e,11)?researchedShinyDenominator:baseShinyDenominator)==0);
-        individual={e.nextFishId++,0,static_cast<uint8_t>(species),variant,shiny,trait};
+        const uint8_t startingSatiety=e.tank.enabled && slot<HQ_TANK_RESIDENTS?65:0;
+        individual={e.nextFishId++,0,static_cast<uint8_t>(species),variant,shiny,trait,startingSatiety};
         e.dirty=e.urgent=true;
     }
     f.environmentDue=e.now;
@@ -346,8 +347,12 @@ bool startled(const HqEngine &e,const Fish &f){
 void digest(HqEngine &e,unsigned elapsed){
     // Operate once per whole step. Cached fish and departed pointer records
     // digest at the same rate without an offline penalty to trust.
-    unsigned prior=(e.now-elapsed)%4000u;
-    unsigned units=elapsed/4000u+(prior+elapsed%4000u)/4000u;
+    unsigned units;
+    if(e.tank.enabled){
+        const auto partial=e.tank.appetiteElapsedMs+elapsed%tankAppetitePeriodMs;
+        units=elapsed/tankAppetitePeriodMs+partial/tankAppetitePeriodMs;
+        e.tank.appetiteElapsedMs=partial%tankAppetitePeriodMs;
+    }else units=elapsed/4000u+((e.now-elapsed)%4000u+elapsed%4000u)/4000u;
     if(!units)return;
     auto decay=[&](uint8_t &v){if(v){v=units>=v?0:static_cast<uint8_t>(v-units);e.dirty=true;}};
     for(auto &region:e.individuals)for(auto &fish:region)decay(fish.satiety);
@@ -614,7 +619,7 @@ void swim(HqEngine &e, Fish &f, unsigned slot, float dt, uint32_t elapsed) {
         auto &meals=e.meals[f.species];
         if (meals < 65535) ++meals;
         if (meals==1 || meals==10 || meals==50) snapshot(e,f,meals==1?5:meals==10?6:7);
-        progress(e, f, 3.f*value);
+        progress(e, f, (e.tank.enabled?1.8f:3.f)*value);
     }
     if(f.id && f.growth<adultGrowth){
         unsigned bonus=has(e,10)?30:0;
@@ -629,7 +634,7 @@ void swim(HqEngine &e, Fish &f, unsigned slot, float dt, uint32_t elapsed) {
     for (unsigned j = 0; j < slot; ++j) if (e.fish[j].arrived && e.fish[j].species == f.species) first = false;
     if (first) {
         float bonus=1.f;
-        if(e.tank.enabled)bonus+=tankObservationBoost(tankComfort(e,f));
+        if(e.tank.enabled)bonus=.6f*(1.f+tankObservationBoost(tankComfort(e,f)));
         progress(e, f, elapsed / 60000.f * (has(e, 0) ? 2.f : 1.f)*bonus);
     }
     if(ate && e.tank.enabled)tankFed(e,slot);
@@ -637,6 +642,8 @@ void swim(HqEngine &e, Fish &f, unsigned slot, float dt, uint32_t elapsed) {
     trace(f);
 }
 }
+
+void hq::tankElapsedAppetite(HqEngine &e,uint32_t elapsed){digest(e,elapsed);}
 
 bool hq::applyTankSchool(HqEngine &e,const uint32_t *ids) {
     Individual selected[HQ_TANK_RESIDENTS], leaving[HQ_TANK_RESIDENTS];
