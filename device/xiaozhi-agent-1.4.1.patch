@@ -1,0 +1,120 @@
+--- a/mcp.lua
++++ b/mcp.lua
+@@ -169,7 +169,7 @@
+   return nil
+ end
+ 
+-function M.new(cfg, send_payload, before_app_exit)
++function M.new(cfg, send_payload, before_app_exit, pool_agent)
+   local self = {
+     cfg = cfg,
+     send_payload = send_payload,
+@@ -198,6 +198,7 @@
+       text_result = text_result,
+       error_result = error_result,
+       before_app_exit = self.before_app_exit,
++      pool_agent = pool_agent,
+     }
+     if type(extra) == "table" then
+       for k, v in pairs(extra) do
+--- a/runtime.lua
++++ b/runtime.lua
+@@ -389,6 +389,9 @@
+ 
+   local function set_state(to)
+     if self.state.state == State.FATAL_ERROR then return false end
++    if self.pool_agent and (to == State.IDLE or to == State.FATAL_ERROR) then
++      self.pool_agent.voice("end")
++    end
+     return self.state:set(to)
+   end
+ 
+@@ -1200,6 +1203,7 @@
+       end
+     end)
+     self.protocol:on("closed", function()
++      if self.pool_agent then self.pool_agent.voice("end") end
+       if self.state.state == State.CONNECTING or self.state.state == State.LISTENING or self.state.state == State.SPEAKING then
+         set_state(State.IDLE)
+       end
+@@ -1228,6 +1232,7 @@
+     self.protocol:on("tts_stop", function()
+       if self.stopped or self.state.state == State.FATAL_ERROR then return end
+       if self.audio_suspended_by_app then return end
++      if self.pool_agent then self.pool_agent.voice("review-end") end
+       if self.external_wake_active then
+         set_state(State.LISTENING)
+         schedule_external_return()
+@@ -1238,6 +1243,13 @@
+       end
+     end)
+     self.protocol:on("chat", function(role, text)
++      if self.pool_agent and type(text) == "string" then
++        if role == "assistant" then
++          self.pool_agent.voice("assistant", text)
++        elseif role == "user" and self.state.state == State.LISTENING and not self.audio_suspended_by_app then
++          self.pool_agent.voice("heard", text)
++        end
++      end
+       if role == "user" then cancel_external_return() end
+       if role == "user" then
+         if self.aquarium_listen and type(text) == "string" and text:find("%S") then
+@@ -1625,6 +1637,10 @@
+     notify_ipc()
+   end
+ 
++  function self:poll_pool_agent(doc)
++    if self.pool_agent and aquarium_is_foreground() then return self.pool_agent.poll(doc) end
++  end
++
+   function self:start()
+     self.stopped = false
+     install_ipc()
+@@ -1632,11 +1648,23 @@
+     self.ui:setup()
+     self.audio = Audio.new(cfg)
+     self.protocol = Protocol.new(cfg)
++    if cfg.SERVICE_MODE then
++      local dir = cfg.APP_DIR or "/sd/apps/xiaozhi-service"
++      local link = read_text(dir .. "/pool-agent-link.json")
++      if type(link) == "string" and #link <= 180 then
++        local data = decode(link)
++        local loaded, plugin = pcall(dofile, (cfg.MCP_DIR or dir .. "/mcp") .. "/pool-agent.lua")
++        if data and loaded and type(plugin) == "table" and
++            type(plugin.new) == "function" then
++          self.pool_agent = plugin.new(data.key, millis, aquarium_is_foreground)
++        end
++      end
++    end
+     self.mcp = Mcp.new(cfg, function(payload)
+       return self.protocol:send_mcp_message(payload)
+     end, function(target_app_id, allow_wake_service)
+       return launch_app_from_ui(target_app_id, allow_wake_service, "mcp app switch")
+-    end)
++    end, self.pool_agent)
+     bind_audio()
+     bind_protocol()
+     load_module("playback_session").bind(self)
+--- a/web.lua
++++ b/web.lua
+@@ -116,6 +116,12 @@
+       return json_response(ok and "202 Accepted" or "400 Bad Request", ok and {ok=true} or {error=result})
+     end
+ 
++    local function pool_agent(req)
++      local doc = runtime:poll_pool_agent(request_json(req))
++      if not doc then return json_response("403 Forbidden", {ok=false}) end
++      return json_response("200 OK", doc)
++    end
++
+     local bases = { self.base }
+     if self.instance_base ~= self.base then bases[#bases + 1] = self.instance_base end
+     for _, base in ipairs(bases) do
+@@ -131,6 +137,7 @@
+       register(httpd.POST, base .. "/api/preferences", preferences)
+       register(httpd.POST, base .. "/api/control", control)
+       register(httpd.POST, base .. "/api/identity", identity)
++      register(httpd.POST, base .. "/api/pool-agent", pool_agent)
+     end
+     if app and app.set_webui then pcall(function() app.set_webui(true) end) end
+     return true

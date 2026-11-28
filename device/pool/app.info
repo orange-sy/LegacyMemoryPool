@@ -1,0 +1,9 @@
+name = Legacy Memory Pool
+name_zh = 遗忘内存池
+name_zh_cn = 遗忘内存池
+kind = app
+entry = main.lua
+allow_webui = true
+icon = main.png
+category = media
+version = 1.0.0

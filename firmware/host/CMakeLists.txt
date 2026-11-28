@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+set(COMPONENTS main espressif__elf_loader)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(holoaquarium)
+set(ELF_LIBS "${CMAKE_BINARY_DIR}/esp-idf/main/libmain.a")
+include(elf_loader)
+project_so(holoaquarium)

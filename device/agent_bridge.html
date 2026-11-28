@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>神奇海螺 · 电脑桥接</title>
+<style>
+  :root { color-scheme:dark; font:16px/1.55 system-ui,sans-serif; background:#091b20; color:#e8f3ed; }
+  body { max-width:44rem; padding:24px 16px 48px; margin:auto; }
+  h1 { font-size:clamp(1.5rem,5vw,2rem); margin:0 0 8px; }
+  h2 { font-size:1.1rem; margin:0; }
+  p, small { color:#a7c3bd; }
+  fieldset, section { display:grid; gap:8px; margin:14px 0; padding:14px; border:1px solid #315051; border-radius:12px; background:#102a30; }
+  legend { padding:0 6px; font-weight:650; }
+  label { display:block; }
+  input:not([type=checkbox]) { display:block; width:100%; box-sizing:border-box; margin-top:4px; }
+  input, button { font:inherit; }
+  input:not([type=checkbox]), button { min-height:44px; padding:6px 10px; border:1px solid #4c6969; border-radius:8px; }
+  button { cursor:pointer; }
+  .primary { background:#a0e3cc; color:#0a2927; border-color:#a0e3cc; font-weight:650; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; }
+  a { color:#a0e3cc; }
+  #notice { color:#fac78a; }
+  ol { margin:0; padding-inline-start:24px; overflow-wrap:anywhere; }
+</style>
+<h1>神奇海螺 · 电脑桥接</h1>
+<p id="status" role="status">正在查询桥接状态…</p>
+<form id="settings">
+  <fieldset>
+    <legend>HoloCubic</legend>
+    <label>设备局域网 IP<input id="address" autocomplete="off" placeholder="192.168.1.20"></label>
+    <small>首次连接时，下载配对文件并通过设备 DevTools 上传到 <code>/sd/apps/xiaozhi-service/pool-agent-link.json</code>，然后重开小智服务。</small>
+  </fieldset>
+  <fieldset>
+    <legend>Codex</legend>
+    <label><input id="codex-enabled" type="checkbox"> 接收已确认的任务</label>
+    <label>Codex EXE 路径<input id="codex-exe" autocomplete="off"></label>
+    <label>工作目录<input id="codex-workspace" autocomplete="off"></label>
+  </fieldset>
+  <fieldset>
+    <legend>DSH · DeepSeek Harness</legend>
+    <label><input id="dsh-enabled" type="checkbox"> 接收已确认的任务</label>
+    <label>DeepSeek Harness 桌面程序或 DSH CLI 的 EXE 路径<input id="dsh-exe" autocomplete="off"></label>
+    <label>工作目录<input id="dsh-workspace" autocomplete="off"></label>
+  </fieldset>
+  <fieldset>
+    <legend>WorkBuddy</legend>
+    <label><input id="workbuddy-enabled" type="checkbox"> 接收已确认的任务</label>
+    <label>开放平台访问令牌<input id="workbuddy-token" type="password" autocomplete="new-password"></label>
+    <small id="token-hint">需要授权本地助理消息权限，电脑上的 WorkBuddy 须处于在线状态。</small>
+    <label><input id="workbuddy-forget" type="checkbox"> 清除已保存的令牌</label>
+    <a href="https://open.workbuddy.cn/docs/third-party-app" target="_blank" rel="noopener noreferrer">查看 WorkBuddy 授权说明</a>
+  </fieldset>
+  <div class="actions">
+    <button class="primary" type="submit">保存设置</button>
+    <button id="pair" type="button">下载配对文件</button>
+  </div>
+  <p id="notice" role="status"></p>
+</form>
+<section>
+  <h2>最近任务</h2>
+  <p id="empty">还没有收到语音确认的任务。</p>
+  <ol id="jobs"></ol>
+</section>
+<script>
+  'use strict';
+  const el = id => document.getElementById(id);
+  const headers = {'X-Bridge-Form': '__FORM_NONCE__', 'Content-Type': 'application/json'};
+  const apps = ['codex', 'dsh', 'workbuddy'];
+  function status(data) {
+    if (el('status').textContent !== data.status) el('status').textContent = data.status;
+    el('empty').hidden = data.jobs.length > 0;
+    el('jobs').replaceChildren(...data.jobs.map(([app, task, state]) => {
+      const row = document.createElement('li');
+      row.textContent = app + ' · ' + state + ' · ' + task;
+      return row;
+    }));
+  }
+  async function refresh(fields = false) {
+    const response = await fetch('/config', {headers});
+    if (!response.ok) throw Error('读取桥接状态失败。');
+    const data = await response.json();
+    status(data);
+    if (!fields) return;
+    el('address').value = data.device;
+    for (const app of apps) {
+      el(app + '-enabled').checked = data.apps[app].enabled;
+      if (app !== 'workbuddy') {
+        el(app + '-exe').value = data.apps[app].exe;
+        el(app + '-workspace').value = data.apps[app].workspace;
+      }
+    }
+    el('token-hint').textContent = data.apps.workbuddy.token_set ? '已保存令牌。留空可继续使用。' :
+      '需要授权本地助理消息权限，电脑上的 WorkBuddy 须处于在线状态。';
+  }
+  el('settings').onsubmit = async event => {
+    event.preventDefault();
+    const targets = {};
+    for (const app of apps) {
+      const fields = targets[app] = {enabled: el(app + '-enabled').checked};
+      if (app === 'workbuddy') {
+        fields.token = el('workbuddy-token').value;
+        fields.forget = el('workbuddy-forget').checked;
+      } else {
+        fields.exe = el(app + '-exe').value;
+        fields.workspace = el(app + '-workspace').value;
+      }
+    }
+    try {
+      const response = await fetch('/config', {method:'POST', headers,
+        body:JSON.stringify({device:el('address').value, apps:targets})});
+      const reply = await response.json();
+      if (!response.ok) throw Error(reply.error || '无法保存设置。');
+      el('workbuddy-token').value = '';
+      el('workbuddy-forget').checked = false;
+      el('notice').textContent = '设置已保存。';
+      await refresh(true);
+    } catch (error) { el('notice').textContent = error.message; }
+  };
+  el('pair').onclick = async () => {
+    try {
+      const response = await fetch('/pair', {headers});
+      if (!response.ok) throw Error('配对文件下载失败。');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'pool-agent-link.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) { el('notice').textContent = error.message; }
+  };
+  const reconnect = () => { el('status').textContent = '无法读取本机桥接。'; };
+  refresh(true).catch(reconnect);
+  setInterval(() => refresh().catch(reconnect), 2500);
+</script>
+</html>

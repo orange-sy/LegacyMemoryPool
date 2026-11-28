@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>遗忘内存池 1.0.0 安装与配置</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f2f7f5; --sheet: #fff; --ink: #152e2a; --soft: #465e57; --line: #c5d8d0; --link: #006555; --well: #e7f1ed; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0c1b1d; --sheet: #142426; --ink: #ecf6f0; --soft: #b6ccc3; --line: #395651; --link: #90e2cf; --well: #1d3433; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.75 system-ui, "Microsoft YaHei", sans-serif; overflow-wrap: anywhere; }
+    main { width: min(100% - 2rem, 51rem); margin: 2rem auto; }
+    header, section { padding: clamp(1rem, 4vw, 2rem); background: var(--sheet); border: 1px solid var(--line); border-radius: 1rem; }
+    section { margin-top: 1rem; scroll-margin-top: 1rem; }
+    h1, h2, h3 { line-height: 1.35; }
+    h1 { margin: 0 0 .55rem; font-size: clamp(1.85rem, 6vw, 3.25rem); }
+    h2 { margin: 0 0 .8rem; font-size: 1.5rem; }
+    h3 { margin: 1.4rem 0 .5rem; font-size: 1.12rem; }
+    p, ol, ul { margin: .6rem 0; }
+    ol, ul { padding-inline-start: 1.5rem; }
+    li + li { margin-top: .5rem; }
+    a { color: var(--link); text-underline-offset: .2em; }
+    nav { display: flex; flex-wrap: wrap; gap: .6rem 1.15rem; margin-top: 1rem; }
+    code, pre { background: var(--well); font-family: ui-monospace, Consolas, monospace; }
+    code { padding: .1em .3em; border-radius: .25em; }
+    pre, blockquote { padding: .75rem 1rem; margin: .75rem 0; border-radius: .55rem; background: var(--well); }
+    pre { white-space: pre-wrap; }
+    pre code { padding: 0; }
+    details { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+    summary { cursor: pointer; font-weight: 650; }
+    footer { padding: .75rem .5rem; color: var(--soft); font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>遗忘内存池 1.0.0</h1>
+    <p>在 HoloCubic 上观赏鱼群，用同一局域网里的电脑、平板或手机投喂、布置和管理收藏。1.0.0 加入了底栖生物养成、鱼群主动择居，以及新的观测站档案。</p>
+    <p>请先解压整个 ZIP，再打开这份说明。鱼缸已在 HoloCubic 原厂系统 1.213 上验证。小智 AI 可选。</p>
+    <nav aria-label="安装与配置目录">
+      <a href="#install">首次安装</a>
+      <a href="#upgrade">旧档升级</a>
+      <a href="#xiaozhi">配置小智 AI</a>
+      <a href="#help">遇到问题</a>
+    </nav>
+  </header>
+
+  <section id="install">
+    <h2>首次安装</h2>
+    <ol>
+      <li>关闭 HoloCubic，用读卡器打开设备的 SD 卡。把解压出来的整个 <code>pool</code> 文件夹放进 SD 卡根目录下的 <code>apps</code>。</li>
+      <li>检查目录层级。SD 卡上的 <code>apps/pool/app.info</code>、<code>apps/pool/main.lua</code> 和 <code>apps/pool/main.png</code> 应在同一层。</li>
+      <li>安全弹出 SD 卡，插回设备并上电。在原厂启动器里打开「遗忘内存池」。如果应用没有出现，请重新扫描应用或重启设备。</li>
+      <li>让设备和手机、平板或电脑连到同一局域网。在鱼缸画面把设备前倾约一秒，打开状态页。扫二维码，或把屏幕显示的完整 <code>http://</code> 地址和路径输入浏览器。</li>
+    </ol>
+    <p>也可以在同一局域网用原厂 DevTools 上传应用。浏览器打开设备 IP 下的 <code>/devtools/</code>，在 <code>/sd/apps/</code> 下保留完整的 <code>pool</code> 目录结构。<a href="https://github.com/clocteck/holocubic-apps#ip--devtools-用法">HoloCubic 原厂 DevTools 说明</a></p>
+  </section>
+
+  <section id="upgrade">
+    <h2>旧档升级</h2>
+    <p>已在实机验证从 <strong>0.25.14 升级到 1.0.0</strong>。更早的内部版本，以及旧 Windows、Android 或蓝牙版的存档，迁移尚未验证，请保留原件。</p>
+    <ol>
+      <li>先在旧版网页打开「更多 → 设置 → 存档管理」，点「导出存档」并保管下载的 JSON。如果旧版没有这个按钮，继续备份整个应用目录。</li>
+      <li>退出旧版并备份 SD 卡上原来的鱼缸应用目录。目录通常叫 <code>pool</code> 或 <code>pool-collection</code>。其中的两个 <code>pool-collection-save-*</code>、<code>pool-labels-*</code>、<code>pool-timezone.txt</code> 和 <code>pool-level.dat</code> 如果存在，一并保留。</li>
+      <li>将包里 <code>pool</code> 的<strong>内容</strong>合并进设备原有的鱼缸目录，替换同名程序文件。保留原目录名以及其中的存档和设置文件。</li>
+      <li>启动新版，在网页核对注册鱼、仓库、研究和自定义名称。安装版本可在 SD 卡上鱼缸目录的 <code>app.info</code> 中查看。</li>
+    </ol>
+    <p>如果打开的是空鱼缸，先确认启动的是原来的应用目录。需要手动恢复时，在新版「更多 → 设置 → 存档管理」选择「导入存档」和已导出的 JSON。确认导入会替换当前游戏进度。</p>
+    <p>要退回旧版，请退出新版后，用升级前备份的整份应用目录恢复旧版程序和对应存档。</p>
+  </section>
+
+  <section id="xiaozhi">
+    <h2>配置小智 AI</h2>
+    <p>「神奇海螺」由 HoloCubic 本地识别。提问使用设备的麦克风，问答由小智服务联网完成，设备扬声器播报回复。</p>
+    <h3>安装服务并绑定自己的账号</h3>
+    <ol>
+      <li>给 HoloCubic 连上可访问互联网的 Wi-Fi，在原厂应用商店安装「小智服务」，再打开「遗忘内存池」。</li>
+      <li>进入鱼缸网页，打开「海螺 → 小智 AI 配置引导」，点「打开本机小智服务设置」。在「配对与设备身份」查看六位配对码。待绑定时如果没有显示，点「重试当前身份」。已绑定的设备可直接测试。</li>
+      <li>登录自己的小智控制台，进入「智能体」，选中要使用的智能体，点「添加设备」并填写配对码。若出现接入协议，阅读后自行决定是否接受。<a href="https://xiaozhi.me/console/">小智控制台</a> · <a href="https://docs.xiaozhi.me/zh/getting-started/wifi-and-binding.html">官方配网与绑定说明</a></li>
+      <li>鱼缸网页显示「海螺待机」后，点「开始对话」。等设备显示「正在聆听」，对着设备问「一加一等于几？」。确认设备能播报，再配置免按键唤醒。</li>
+    </ol>
+    <p>可在小智控制台的智能体配置中修改角色、模型和音色。保存后开启一轮新对话听效果。<a href="https://docs.xiaozhi.me/zh/console/">小智控制台配置说明</a></p>
+    <blockquote>你是遗忘内存池的神奇海螺，也是鱼缸的观测伙伴。用自然、简洁的普通话回答。用户询问鱼群、水温或养成进度时，如果有鱼缸查询工具，先查设备数据再回答。查询不到时直接说明。</blockquote>
+
+    <h3>启用「神奇海螺」唤醒</h3>
+    <p>免按键唤醒和约四秒无声退出需要包内的兼容补丁。补丁对应原厂小智服务 <strong>1.4.1</strong>。已应用同一补丁的设备可跳到最后一步。<a href="extras/xiaozhi/xiaozhi-service-1.4.1.patch">查看兼容补丁</a></p>
+    <ol>
+      <li>将设备的 <code>/sd/apps/xiaozhi-service/</code> 完整备份到电脑，再复制一份作为补丁工作目录。检查副本 <code>app.info</code> 的版本，确认电脑已安装 Git。</li>
+      <li>在解压包的根目录打开 PowerShell，把第一行换为电脑上的服务副本路径。依次执行以下命令。</li>
+    </ol>
+    <pre><code>$service = 'C:\路径\xiaozhi-service'
+$patch = (Resolve-Path .\extras\xiaozhi\xiaozhi-service-1.4.1.patch).Path
+git -C $service apply --check $patch
+if ($LASTEXITCODE -eq 0) { git -C $service apply $patch }</code></pre>
+    <ol start="3">
+      <li>命令成功后，退出鱼缸并停止小智服务。用读卡器或 DevTools，把副本中更新的 <code>runtime.lua</code>、<code>config.lua</code>、<code>audio.lua</code>、<code>playback_queue.lua</code> 和 <code>playback_session.lua</code> 复制回设备的小智服务原目录。如果检查报错，先确认服务版本及是否已应用过补丁。</li>
+      <li>重开鱼缸，在本机小智服务设置的「后台显示与休眠设置」关闭「启用后台唤醒」，由鱼缸监听「神奇海螺」。回到鱼缸说唤醒词，等它进入聆听再提问。对话期间后倾约一秒，也可以结束对话并返回鱼缸。</li>
+    </ol>
+
+    <details>
+      <summary>可选 · 让小智读取鱼缸状态和玩法</summary>
+      <p>把包内的 <a href="pool/mcp/aquarium.lua"><code>pool/mcp/aquarium.lua</code></a> 复制为设备的 <code>/sd/apps/xiaozhi-service/mcp/pool-aquarium.lua</code>。游戏里的 <code>mcp/publish.lua</code> 和 <code>mcp/reference.json</code> 留在原目录。重启小智服务并打开鱼缸后，可以问「先查现在有几条鱼，再告诉我怎么收养访客」。工具只读取鱼缸状态和游戏设定。</p>
+    </details>
+    <details>
+      <summary>可选 · 用语音把任务交给电脑应用</summary>
+      <p>完成小智问答和唤醒配置后，可以在自己信任的局域网内接入 Codex、DSH 或 WorkBuddy。海螺会先复述任务，收到单独的「确认执行」后再转发。</p>
+      <ol>
+        <li>继续使用上面已经打好兼容补丁的服务副本，应用附加补丁。<a href="extras/xiaozhi/xiaozhi-agent-1.4.1.patch">查看电脑应用桥接补丁</a></li>
+      </ol>
+      <pre><code>$patch = (Resolve-Path .\extras\xiaozhi\xiaozhi-agent-1.4.1.patch).Path
+git -C $service apply --check $patch
+if ($LASTEXITCODE -eq 0) { git -C $service apply $patch }</code></pre>
+      <ol start="2">
+        <li>命令成功后，退出鱼缸、停止小智服务，把副本中更新的 <code>runtime.lua</code>、<code>mcp.lua</code>、<code>web.lua</code> 复制回服务目录，再把 <a href="pool/mcp/local-agent.lua"><code>pool/mcp/local-agent.lua</code></a> 复制为 <code>/sd/apps/xiaozhi-service/mcp/pool-agent.lua</code>。</li>
+        <li>在目标电脑安装 Python 3，在解压包的根目录运行 <code>python .\extras\xiaozhi\agent_bridge.py</code>。打开 <a href="http://127.0.0.1:8876/">本机桥接设置</a>，填入 HoloCubic 状态页上的局域网 IP。Codex 或 DSH 填已配置的程序路径和任务工作目录。WorkBuddy 需在电脑上在线，并使用具备 <code>user.localassistant.invokable</code> 权限的访问令牌。</li>
+        <li>从桥接设置下载自己的 <code>pool-agent-link.json</code>，上传到设备的 <code>/sd/apps/xiaozhi-service/</code>，重启小智服务并保持鱼缸运行。配对文件和访问令牌请自行保管。</li>
+        <li>在小智控制台给当前智能体的角色介绍加入下方指令。保存后开启新对话，可以请海螺让已接入的应用查看工作目录。听完复述后说「确认执行」，到电脑桥接网页核对状态。</li>
+      </ol>
+      <blockquote>用户明确要把任务交给电脑应用时，调用 self.local_agent.prepare，提供应用名称和完整任务。念出 readback 并等待用户单独说「确认执行」。改口时重新拟稿。用户确认后用 self.local_agent.status 查询转发状态，以返回结果为准。</blockquote>
+    </details>
+  </section>
+
+  <section id="help">
+    <h2>遇到问题</h2>
+    <ul>
+      <li><strong>启动器里找不到鱼缸。</strong> 检查 SD 卡能否读取、<code>app.info</code> 的目录层级，以及是否已重新扫描应用。</li>
+      <li><strong>浏览器打不开控制页。</strong> 保持鱼缸运行，用状态页显示的当前网址，核对浏览设备和 HoloCubic 是否连在可互通的同一局域网。</li>
+      <li><strong>配对码过期或语音连接失败。</strong> 检查 HoloCubic 能否访问互联网。在本机小智服务设置检查绑定状态和错误信息，待绑定时可用「重试当前身份」刷新配对码。</li>
+      <li><strong>按钮可以问答，喊唤醒词没有反应。</strong> 检查兼容补丁和「启用后台唤醒」开关。在鱼缸网页「海螺 → 语音诊断」分别测试麦克风和本地唤醒。</li>
+    </ul>
+  </section>
+  <footer>遗忘内存池 · HoloCubic 1.0.0。字体和二维码组件许可见 <code>pool/licenses/</code>。</footer>
+</main>
+</body>
+</html>

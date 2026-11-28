@@ -1,0 +1,258 @@
+--- a/runtime.lua
++++ b/runtime.lua
+@@ -300,9 +300,14 @@
+     return foreground_app_id() == "xiaozhi"
+   end
+ 
++  local function aquarium_is_foreground()
++    local foreground = foreground_app_id()
++    return foreground == "pool-collection" or foreground == "pool"
++  end
++
+   local function apply_service_ui_suppression()
+     if cfg.SERVICE_MODE and self.ui and self.ui.set_suppressed then
+-      self.ui:set_suppressed(xiaozhi_is_foreground())
++      self.ui:set_suppressed(xiaozhi_is_foreground() or aquarium_is_foreground())
+     end
+   end
+ 
+@@ -612,13 +617,21 @@
+     local timeout_sec = session_idle_timeout_sec()
+     local timer = tmr.create()
+     self.session_idle_timer = timer
+-    timer:alarm(timeout_sec * 1000, tmr.ALARM_SINGLE, function(instance)
++    local aquarium = self.aquarium_listen
++    timer:alarm(aquarium and 200 or timeout_sec * 1000,
++      aquarium and tmr.ALARM_AUTO or tmr.ALARM_SINGLE, function(instance)
++      if self.session_idle_timer ~= timer then return end
++      if aquarium then
++        local now=millis()
++        if aquarium.waiting_reply then
++          if ((now-aquarium.waiting_reply_at)&0xffffffff)<timeout_sec*1000 then return end
++        elseif not Audio.silence_expired(aquarium,now) then return end
++      end
+       pcall(function() instance:unregister() end)
+-      if self.session_idle_timer ~= timer then return end
+       self.session_idle_timer = nil
+       if not self.stopped and self.state.state == State.LISTENING
+           and self.listening_mode ~= State.LISTEN_MANUAL then
+-        print("[xiaozhi] session idle timeout", tostring(timeout_sec) .. "s")
++        print("[xiaozhi] session idle timeout", aquarium and not aquarium.waiting_reply and "4s" or tostring(timeout_sec) .. "s")
+         stop_listening()
+       end
+     end)
+@@ -736,8 +749,8 @@
+     return launch_now()
+   end
+ 
+-  wake_word_invoke = function(wake_word)
+-    if cfg.SERVICE_MODE and not service_wake_enabled() then
++  wake_word_invoke = function(wake_word, explicit)
++    if cfg.SERVICE_MODE and not explicit and not service_wake_enabled() then
+       print("[xiaozhi] wake ignored; background wake disabled")
+       return false
+     end
+@@ -918,8 +931,10 @@
+       self.ui:on_state(new_state)
+     end
+     if new_state == State.LISTENING then
++      self.aquarium_listen = aquarium_is_foreground() and {heard_at = millis(), voiced = 0} or nil
+       schedule_session_idle_timer()
+     else
++      self.aquarium_listen = nil
+       cancel_session_idle_timer()
+     end
+     if self.audio_suspended_by_app then
+@@ -1224,7 +1239,13 @@
+     end)
+     self.protocol:on("chat", function(role, text)
+       if role == "user" then cancel_external_return() end
+-      if role == "user" then schedule_session_idle_timer() end
++      if role == "user" then
++        if self.aquarium_listen and type(text) == "string" and text:find("%S") then
++          self.aquarium_listen.waiting_reply = true
++          self.aquarium_listen.waiting_reply_at = millis()
++        end
++        schedule_session_idle_timer()
++      end
+       self.ui_role = tostring(role or "system")
+       self.ui_text = tostring(text or "")
+       self.ui:set_chat_message(role, text)
+@@ -1248,6 +1269,8 @@
+   local function bind_audio()
+     self.audio.on_wake = wake_word_invoke
+     self.audio.on_send = function(opus)
++      local silent = self.aquarium_listen
++      if silent and not silent.waiting_reply then Audio.track_activity(silent, opus, millis()) end
+       if self.protocol and self.protocol:is_audio_channel_opened() then
+         return self.protocol:send_audio(opus)
+       end
+@@ -1964,6 +1987,12 @@
+       transparent_color = rawget(_G, "SERVICE_UI_TRANSPARENT_COLOR")
+         or (service_ui and service_ui.TRANSPARENT_COLOR) or nil,
+       ui_diagnostics = self.ui and self.ui.diagnostics and self.ui:diagnostics() or nil,
++      aquarium_listening = self.aquarium_listen and {
++        last_toc = self.aquarium_listen.toc,
++        voiced = self.aquarium_listen.voiced,
++        quiet_ms = (millis()-self.aquarium_listen.heard_at)&0xffffffff,
++        waiting_reply = self.aquarium_listen.waiting_reply == true,
++      } or nil,
+     }
+   end
+ 
+@@ -1991,6 +2020,7 @@
+       status = status,
+       role = role,
+       text = text,
++      waiting_reply = self.aquarium_listen and self.aquarium_listen.waiting_reply == true,
+       emotion = self.ui_emotion or "neutral",
+       notice = notice,
+       connected = self.protocol and self.protocol:info().connected == true or false,
+@@ -2019,7 +2049,7 @@
+     elseif action == "dismiss" then
+       return dismiss_from_home()
+     elseif action == "wake" then
+-      return wake_word_invoke(type(value) == "string" and value ~= "" and value or cfg.WAKE_WORD)
++      return wake_word_invoke(type(value) == "string" and value ~= "" and value or cfg.WAKE_WORD,true)
+     end
+     return false, "unknown ui action"
+   end
+--- a/config.lua
++++ b/config.lua
+@@ -49,7 +49,7 @@
+ M.AUDIO = {
+   rate = 16000, channels = 1, frame_ms = 60,
+   bitrate = 12000, complexity = 0,
+-  wake_gain_shift = 0, tx_gain_shift = 2,
++  wake_gain_shift = 0, tx_gain_shift = 4,
+   i2s_id = 0,
+ }
+ 
+--- a/audio.lua
++++ b/audio.lua
+@@ -1,5 +1,72 @@
+ -- Exclusive native RX/Opus or TX/Opus; no simultaneous capture and playback.
+ local M={}
++local function opus_activity(packet)
++  local toc=packet:byte(1)
++  if not toc or toc>=128 then return nil end
++  local config=toc>>3
++  local mask=config<12 and (config%4==3 and 0xe0 or config%4==2 and 0xc0 or 0x80) or 0x80
++  local code=toc&3
++  local at,limit,count,vbr=2,#packet,1,false
++  if code==1 or code==2 then count,vbr=2,code==2
++  elseif code==3 then
++    local header=packet:byte(at)
++    if not header then return nil end
++    count,vbr,at=header&63,(header&128)~=0,at+1
++    if count==0 or count>48 then return nil end
++    if header&64~=0 then
++      local padding
++      repeat
++        padding=packet:byte(at)
++        if not padding then return nil end
++        at=at+1
++        limit=limit-(padding==255 and 254 or padding)
++      until padding<255
++    end
++  end
++  if at>limit+1 then return nil end
++  -- RFC 6716 §4.2.3. The upper bits of each SILK frame carry voice activity.
++  if count==1 then return at<=limit and (packet:byte(at)&mask)~=0 end
++  if not vbr then
++    if (limit-at+1)%count~=0 then return nil end
++    local size=(limit-at+1)//count
++    if size==0 then return false end
++    for i=0,count-1 do if packet:byte(at+i*size)&mask~=0 then return true end end
++    return false
++  end
++  local header_at,used=at,0
++  for _=1,count-1 do
++    local size=packet:byte(at)
++    if not size then return nil end
++    at=at+1
++    if size>=252 then
++      local extra=packet:byte(at)
++      if not extra then return nil end
++      size,at=size+4*extra,at+1
++    end
++    used=used+size
++  end
++  if at+used>limit+1 then return nil end
++  local data=at
++  for _=1,count-1 do
++    local size=packet:byte(header_at)
++    header_at=header_at+1
++    if size>=252 then
++      size,header_at=size+4*packet:byte(header_at),header_at+1
++    end
++    if size>0 and packet:byte(data)&mask~=0 then return true end
++    data=data+size
++  end
++  return data<=limit and (packet:byte(data)&mask)~=0
++end
++function M.track_activity(state, packet, now)
++  local active=opus_activity(packet)
++  state.toc=packet:byte(1)
++  state.voiced=active and state.voiced+1 or 0
++  if state.voiced>=2 then state.heard_at=now end
++end
++function M.silence_expired(state, now)
++  return ((now-state.heard_at)&0xffffffff)>=4000
++end
+ function M.new(cfg)
+   local self={cfg=cfg,mode="off",voice_ready=false,wake_ready=false,wake_missing=false,
+     wake_capture_active=false,capture_active=false,play_count=0,send_frames=0,
+@@ -154,7 +221,10 @@
+     cfg.AUDIO.volume=math.max(0,math.min(100,tonumber(value) or 0))
+     if self.voice then call(self.voice.set_volume,cfg.AUDIO.volume) end
+   end
+-  function self:finish_playback() self.playback_finishing=true end
++  function self:finish_playback()
++    self.playback_finishing=true
++    if self.playback_queue then self.playback_queue:release_prefill() end
++  end
+   function self:playback_pending()
+     if not self.playback_active then return false end
+     if self.playback_queue:count()>0 or not self.finish_sent then return true end
+--- a/playback_queue.lua
++++ b/playback_queue.lua
+@@ -2,12 +2,17 @@
+ local M = {}
+ function M.new(write, max_frames, max_bytes)
+   local q, head, tail, bytes = {}, 1, 1, 0
+-  local self = {}
+-  function self:clear() q, head, tail, bytes = {}, 1, 1, 0 end
++  local self, primed = {}, false
++  function self:clear() q, head, tail, bytes, primed = {}, 1, 1, 0, false end
+   function self:count() return tail-head end
++  function self:release_prefill() primed = true end
+   function self:drain()
++    if not primed then
++      if self:count() < 6 then return true end
++      primed = true
++    end
+     for _=1,12 do
+-      if head==tail then self:clear(); return true end
++      if head==tail then q,head,tail,bytes={},1,1,0; return true end
+       local ok, err = write(q[head])
+       if not ok then
+         if err=="would_block" then return true end
+--- a/playback_session.lua
++++ b/playback_session.lua
+@@ -14,7 +14,14 @@
+   end
+   local function record(event)
+     local list=audio.session_events
+-    list[#list+1]={event=event,ms=millis and millis() or 0}
++    local entry={event=event,ms=millis and millis() or 0}
++    if event=="playback_drained" and type(audio.last_native_status)=="table" then
++      local status=audio.last_native_status
++      entry.underruns=status.underruns
++      entry.packets_decoded=status.packets_decoded
++      entry.samples_written=status.samples_written
++    end
++    list[#list+1]=entry
+     if #list>20 then table.remove(list,1) end
+     print("[xiaozhi-audio]",event)
+   end

@@ -1,0 +1,17 @@
+{
+  "branches":["探针光学","水域调谐","个体编目"],
+  "nodes":[
+    {"name":"采样镜","branch":0,"price":6,"parent":0,"effect":"在场观测的物种解析速度翻倍。"},
+    {"name":"轮廓成像","branch":0,"price":12,"parent":1,"effect":"解锁全池轮廓成像，增加一个访客位置。"},
+    {"name":"全息成像","branch":0,"price":24,"parent":2,"effect":"解锁全池全息像素成像，再增加一个访客位置。"},
+    {"name":"长焦采样","branch":0,"price":48,"parent":1,"effect":"静置采样由每分钟一份增至两份。"},
+    {"name":"频段信标","branch":1,"price":18,"parent":0,"effect":"开启第一路信标，提高对应频段访客的出现权重。"},
+    {"name":"双频接收","branch":1,"price":36,"parent":5,"effect":"可同时配置两路不同频段，开放栖地匹配滤波器。"},
+    {"name":"水流探针","branch":1,"price":9,"parent":0,"effect":"增强倾斜产生的水流，可安装缓流格栅调节栖地。"},
+    {"name":"声纹探针","branch":1,"price":18,"parent":7,"effect":"放大环境声激起的细微水纹。"},
+    {"name":"海螺余音","branch":1,"price":36,"parent":8,"effect":"海螺答复在设备上的停留时间从 15 秒延长到 30 秒。"},
+    {"name":"指针索引","branch":2,"price":32,"parent":1,"archives":1,"effect":"个体指针容量从三枚增至十二枚，可留存并召回更多已成年的鱼。"},
+    {"name":"生长显微镜","branch":2,"price":64,"parent":10,"archives":3,"effect":"在场幼鱼的成长加快30%，缩短长成后可标记的等待。"},
+    {"name":"异色光谱仪","branch":2,"price":128,"parent":11,"archives":6,"baseDenominator":1024,"researchedDenominator":128,"effect":"新出生个体的闪光概率从 1/{baseDenominator} 升至 1/{researchedDenominator}。已观测的个体保留原有体色与闪光状态。"}
+  ]
+}
