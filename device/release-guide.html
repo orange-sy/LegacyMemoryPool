@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>遗忘内存池 1.0.1 安装与配置</title>
+  <title>遗忘内存池 1.0.5 安装与配置</title>
   <style>
     :root { color-scheme: light dark; --bg: #f2f7f5; --sheet: #fff; --ink: #152e2a; --soft: #465e57; --line: #c5d8d0; --link: #006555; --well: #e7f1ed; }
     @media (prefers-color-scheme: dark) { :root { --bg: #0c1b1d; --sheet: #142426; --ink: #ecf6f0; --soft: #b6ccc3; --line: #395651; --link: #90e2cf; --well: #1d3433; } }
@@ -19,6 +19,9 @@
     p, ol, ul { margin: .6rem 0; }
     ol, ul { padding-inline-start: 1.5rem; }
     li + li { margin-top: .5rem; }
+    table { width: 100%; margin: .75rem 0; border-collapse: collapse; }
+    th, td { padding: .45rem; border-bottom: 1px solid var(--line); text-align: start; }
+    th { background: var(--well); }
     a { color: var(--link); text-underline-offset: .2em; }
     nav { display: flex; flex-wrap: wrap; gap: .6rem 1.15rem; margin-top: 1rem; }
     code, pre { background: var(--well); font-family: ui-monospace, Consolas, monospace; }
@@ -34,34 +37,38 @@
 <body>
 <main>
   <header>
-    <h1>遗忘内存池 1.0.1</h1>
-    <p>在 HoloCubic 上观赏鱼群，用同一局域网里的电脑、平板或手机投喂、布置和管理收藏。1.0.1 调整了饱食、鱼食和样本的节奏，并加入了三级离线采样研究。</p>
+    <h1>遗忘内存池 1.0.5</h1>
+    <p>在 HoloCubic 上观赏鱼群，用同一局域网里的电脑、平板或手机投喂、布置和管理收藏。</p>
     <p>请先解压整个 ZIP，再打开这份说明。鱼缸已在 HoloCubic 原厂系统 1.213 上验证。小智 AI 可选。</p>
     <nav aria-label="安装与配置目录">
       <a href="#install">首次安装</a>
       <a href="#upgrade">旧档升级</a>
       <a href="#xiaozhi">配置小智 AI</a>
+      <a href="#sampling">离线采样</a>
       <a href="#help">遇到问题</a>
     </nav>
   </header>
 
   <section id="install">
     <h2>首次安装</h2>
+    <p>没有读卡器也可以用局域网安装。电脑与设备连到同一局域网，把安装提示词复制给 WorkBuddy，填入 HoloCubic 的 IP 即可。<a href="AGENT-DEPLOY.md">打开 WorkBuddy 安装提示词</a></p>
+    <h3>用读卡器安装</h3>
     <ol>
       <li>关闭 HoloCubic，用读卡器打开设备的 SD 卡。把解压出来的整个 <code>pool</code> 文件夹放进 SD 卡根目录下的 <code>apps</code>。</li>
       <li>检查目录层级。SD 卡上的 <code>apps/pool/app.info</code>、<code>apps/pool/main.lua</code> 和 <code>apps/pool/main.png</code> 应在同一层。</li>
       <li>安全弹出 SD 卡，插回设备并上电。在原厂启动器里打开「遗忘内存池」。如果应用没有出现，请重新扫描应用或重启设备。</li>
-      <li>让设备和手机、平板或电脑连到同一局域网。在鱼缸画面把设备前倾约一秒，打开状态页。扫二维码，或把屏幕显示的完整 <code>http://</code> 地址和路径输入浏览器。</li>
+      <li>让设备和手机、平板或电脑连到同一局域网。在鱼缸画面把设备前倾约一秒，打开状态页。扫二维码，或把屏幕显示的完整 <code>http://</code> 地址和路径输入浏览器。后倾返回鱼缸。按设备的 Home 键可退出游戏、回到系统启动器。</li>
     </ol>
-    <p>也可以在同一局域网用原厂 DevTools 上传应用。浏览器打开设备 IP 下的 <code>/devtools/</code>，在 <code>/sd/apps/</code> 下保留完整的 <code>pool</code> 目录结构。<a href="https://github.com/clocteck/holocubic-apps#ip--devtools-用法">HoloCubic 原厂 DevTools 说明</a></p>
+    <h3>用 DevTools 手动上传</h3>
+    <p>在同一局域网中，用浏览器打开设备 IP 下的 <code>/devtools/</code>，把包内的 <code>pool</code> 上传到 <code>/sd/apps/</code>，保留完整目录结构。然后回到启动器打开游戏。<a href="https://github.com/clocteck/holocubic-apps#ip--devtools-usage">HoloCubic 原厂 DevTools 说明</a></p>
   </section>
 
   <section id="upgrade">
     <h2>旧档升级</h2>
-    <p>支持将 <strong>1.0.0 或 0.25.14</strong> 的旧档升级到 1.0.1。更早的内部版本，以及旧 Windows、Android 或蓝牙版的存档，迁移尚未验证，请保留原件。</p>
+    <p>支持沿用 <strong>1.0.x 或 0.25.14</strong> 的存档。更早的内部版本，以及旧 Windows、Android 或蓝牙版的存档，迁移尚未验证，请保留原件。</p>
     <ol>
       <li>先在旧版网页打开「更多 → 设置 → 存档管理」，点「导出存档」并保管下载的 JSON。如果旧版没有这个按钮，继续备份整个应用目录。</li>
-      <li>退出旧版并备份 SD 卡上原来的鱼缸应用目录。目录通常叫 <code>pool</code> 或 <code>pool-collection</code>。其中的两个 <code>pool-collection-save-*</code>、<code>pool-labels-*</code>、<code>pool-timezone.txt</code> 和 <code>pool-level.dat</code> 如果存在，一并保留。</li>
+      <li>退出旧版并备份 SD 卡上原来的鱼缸应用目录。目录通常叫 <code>pool</code> 或 <code>pool-collection</code>。保留已有的 <code>pool-collection-save-*</code>、<code>pool-labels-*</code>、<code>pool-timezone.txt</code>、<code>pool-level.dat</code> 和 <code>pool-wake-enabled.txt</code>。</li>
       <li>将包里 <code>pool</code> 的<strong>内容</strong>合并进设备原有的鱼缸目录，替换同名程序文件。保留原目录名以及其中的存档和设置文件。</li>
       <li>启动新版，在网页核对注册鱼、仓库、研究和自定义名称。安装版本可在 SD 卡上鱼缸目录的 <code>app.info</code> 中查看。</li>
     </ol>
@@ -94,8 +101,16 @@ git -C $service apply --check $patch
 if ($LASTEXITCODE -eq 0) { git -C $service apply $patch }</code></pre>
     <ol start="3">
       <li>命令成功后，退出鱼缸并停止小智服务。用读卡器或 DevTools，把副本中更新的 <code>runtime.lua</code>、<code>config.lua</code>、<code>audio.lua</code>、<code>playback_queue.lua</code> 和 <code>playback_session.lua</code> 复制回设备的小智服务原目录。如果检查报错，先确认服务版本及是否已应用过补丁。</li>
-      <li>重开鱼缸，在本机小智服务设置的「后台显示与休眠设置」关闭「启用后台唤醒」，由鱼缸监听「神奇海螺」。回到鱼缸说唤醒词，等它进入聆听再提问。对话期间后倾约一秒，也可以结束对话并返回鱼缸。</li>
+      <li>重开鱼缸，在本机小智服务设置的「后台显示与休眠设置」关闭「启用后台唤醒」。在鱼缸网页「海螺」中开启「语音唤醒」，然后对设备说「神奇海螺」。等海螺进入聆听再提问。</li>
     </ol>
+
+    <h3>海螺手势和语音开关</h3>
+    <ul>
+      <li>鱼缸画面后倾约一秒即可打开海螺。前倾约一秒可查看状态页。</li>
+      <li>海螺打开后，先放平设备，再前倾或后倾约一秒，结束对话并返回鱼缸。</li>
+      <li>用实体 Home 键退出游戏，回到系统主页。</li>
+      <li>局域网页「海螺 → 语音唤醒」可以随时开关唤醒词，设置保存在设备上。关闭后，后倾设备和网页「开始对话」仍可使用。</li>
+    </ul>
 
     <details>
       <summary>可选 · 让小智读取鱼缸状态和玩法</summary>
@@ -120,16 +135,30 @@ if ($LASTEXITCODE -eq 0) { git -C $service apply $patch }</code></pre>
     </details>
   </section>
 
+  <section id="sampling">
+    <h2>挂机和离线采样</h2>
+    <p>与 1.0.1 相比，常驻鱼的挂机样本产出和各级离线采样速度均翻倍。先研究采样镜，再在网页科技树逐级解锁离线采样。</p>
+    <table>
+      <thead><tr><th scope="col">研究</th><th scope="col">挂机收益比例</th><th scope="col">最长时间</th><th scope="col">单次上限</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">离线采样 I</th><td>25%</td><td>8 小时</td><td>32 份</td></tr>
+        <tr><th scope="row">离线采样 II</th><td>35%</td><td>12 小时</td><td>64 份</td></tr>
+        <tr><th scope="row">离线采样 III</th><td>45%</td><td>24 小时</td><td>128 份</td></tr>
+      </tbody>
+    </table>
+    <p>打开已有存档时，离线结果会在气泡里显示约三秒。没有离线时间记录的旧档会在首次启动时建立记录。</p>
+  </section>
+
   <section id="help">
     <h2>遇到问题</h2>
     <ul>
       <li><strong>启动器里找不到鱼缸。</strong> 检查 SD 卡能否读取、<code>app.info</code> 的目录层级，以及是否已重新扫描应用。</li>
       <li><strong>浏览器打不开控制页。</strong> 保持鱼缸运行，用状态页显示的当前网址，核对浏览设备和 HoloCubic 是否连在可互通的同一局域网。</li>
       <li><strong>配对码过期或语音连接失败。</strong> 检查 HoloCubic 能否访问互联网。在本机小智服务设置检查绑定状态和错误信息，待绑定时可用「重试当前身份」刷新配对码。</li>
-      <li><strong>按钮可以问答，喊唤醒词没有反应。</strong> 检查兼容补丁和「启用后台唤醒」开关。在鱼缸网页「海螺 → 语音诊断」分别测试麦克风和本地唤醒。</li>
+      <li><strong>按钮可以问答，喊唤醒词没有反应。</strong> 检查 1.4.1 兼容补丁，确认鱼缸的「语音唤醒」已开启、小智服务的「启用后台唤醒」已关闭。在鱼缸网页「海螺 → 语音诊断」可分别测试麦克风和本地唤醒。</li>
     </ul>
   </section>
-  <footer>遗忘内存池 · HoloCubic 1.0.1。字体和二维码组件许可见 <code>pool/licenses/</code>。</footer>
+  <footer>遗忘内存池 · HoloCubic 1.0.5。字体和二维码组件许可见 <code>pool/licenses/</code>。</footer>
 </main>
 </body>
 </html>

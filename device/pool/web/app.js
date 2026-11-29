@@ -423,7 +423,7 @@ function conch() {
     window.PoolConch.mount(host, {
       online: () => online,
       xiaozhi: (action) => station("xiaozhi", { action }),
-      wake: (action) => station("wake", { action }),
+      wake: (action, enabled) => station("wake", { action, enabled }),
       microphone: (action) => station("microphone", { action }, action === "audio"),
     });
   else put(host, "p", "海螺组件未能载入，请刷新页面。");

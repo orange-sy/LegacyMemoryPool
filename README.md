@@ -6,15 +6,15 @@
 
 一款运行在 **HoloCubic** 上的赛博鱼缸养成游戏。鱼群在设备上游动。电脑、平板和手机连上同一局域网，就能打开控制台照料它们。
 
-**[下载 1.0.1 安装包](https://github.com/orange-sy/LegacyMemoryPool/releases/download/v1.0.1/LegacyMemoryPool-HoloCubic-1.0.1.zip)** · [发布页与校验文件](https://github.com/orange-sy/LegacyMemoryPool/releases/tag/v1.0.1) · [安装与回退](docs/INSTALL.md) · [WorkBuddy 安装提示词 · 只填 IP](docs/AGENT-DEPLOY.md)
+**[下载 1.0.5 安装包](https://github.com/orange-sy/LegacyMemoryPool/releases/download/v1.0.5/LegacyMemoryPool-HoloCubic-1.0.5.zip)** · [发布页与校验文件](https://github.com/orange-sy/LegacyMemoryPool/releases/tag/v1.0.5) · [安装与回退](docs/INSTALL.md) · [WorkBuddy 安装提示词 · 只填 IP](docs/AGENT-DEPLOY.md)
 
 > 阵列停止运转前，一份未释放的内存镜像被留在了深处。多年后，探针重新亮起，黑暗里还有东西在摆尾。你接手了一座观测站，也接手了这口鱼缸。
 
-## 1.0.1 更新
+## 1.0.5 更新
 
-- 饱食度在线和离线均每 15 分钟下降 1 点。基础鱼食开局 24 粒，每运行 30 分钟补 1 粒，满 24 粒暂停补给。
-- 常驻鱼的计时样本产出约减半，图鉴解析及其里程碑奖励也放慢。科技树新增三级离线采样，逐级增加结算比例、时长和数量上限。
-- 已有存档启动时会短暂显示离线获得的样本。升级旧档后的首次启动先建立时间记录。
+- 在鱼缸里后倾约一秒打开神奇海螺。对话中前倾或后倾可结束对话并返回鱼缸。按实体 Home 键回到系统主页。
+- 局域网页「海螺 → 语音唤醒」可关闭或开启唤醒词识别，设置保存在设备上。关闭后仍可后倾设备或点击网页的「开始对话」。
+- 常驻鱼挂机样本产出和三级离线采样速度均为 1.0.1 的两倍。离线采样 I、II、III 单次上限分别为 32、64、128 份。[离线采样规则](docs/INSTALL.md#离线采样)
 
 ## 缸里的日常
 
@@ -36,12 +36,12 @@
   </tr>
 </table>
 
-配好小智 AI 后，还可以对着设备说「神奇海螺」。接上只读鱼缸工具，它会先查鱼缸，再回答鱼群或游戏进度相关的问题。
+配好小智 AI 后，海螺可以用设备的麦克风和扬声器与玩家对话。接上只读鱼缸工具，它会先查鱼缸，再回答鱼群或游戏进度相关的问题。
 
 ## 第一次打开鱼缸
 
 1. 下载并解压发布包，打开 `START-HERE.html`。安装已在 HoloCubic 原厂系统 **1.213** 验证。
-2. 将包里的 `pool` 放到 SD 卡的 `apps/`。也可以通过原厂 DevTools 安装。已有 **1.0.0** 或 **0.25.14** 存档时，先备份并沿用旧版目录。
+2. 将包里的 `pool` 放到 SD 卡的 `apps/`，或通过原厂 DevTools 从局域网上传。已有 **1.0.x** 或 **0.25.14** 存档时，先备份并沿用旧版目录。
 3. 在启动器打开「遗忘内存池」。前倾设备约一秒，状态页会给出局域网控制台的网址和二维码。
 
 [安装注意事项](docs/INSTALL.md) · [复制 agent 部署提示词](docs/AGENT-DEPLOY.md)

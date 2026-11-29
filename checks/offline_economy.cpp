@@ -18,7 +18,14 @@ static void hatchery() {
     start(e);
     assert(e.foodStock[0]==24 && e.fish[0].satiety==65);
     const unsigned initialRate=tankIncomeRate(e);
-    assert(initialRate==28);
+    assert(initialRate==56);
+    const auto firstBalance=e.samples;
+    e.tank.incomeRemainder=0;
+    for(unsigned i=0;i<10;++i)tickTankEconomy(e,10000);
+    tickTankEconomy(e,7142);
+    assert(e.samples==firstBalance);
+    tickTankEconomy(e,1);
+    assert(e.samples==firstBalance+1);
     e.foodStock[0]=22;
     hq_tick(&e,1000+tankAppetitePeriodMs-1);
     assert(e.fish[0].satiety==65 && e.foodStock[0]==22);
@@ -59,19 +66,24 @@ static void sampling() {
     }
     assert(e.samples==200-total);
     assert(!tankCollectOffline(e,epoch)); // A migrated save has no previous checkpoint.
-    assert(tankCollectOffline(e,epoch+3600)==7);
+    assert(tankCollectOffline(e,epoch+3600)==15);
     assert(!tankCollectOffline(e,epoch+3600));
-    assert(tankCollectOffline(e,epoch+72*3600)==64);
+    constexpr unsigned caps[]={32,64,128};
+    for(unsigned i=0;i<offlineTierCount;++i){
+        e.tank.offlineTier=i+1;
+        assert(tankCollectOffline(e,e.tank.offlineAt+72*3600)==caps[i]);
+    }
 
     // With only one ordinary resident, time limits matter before the sample ceilings.
     for(unsigned i=1;i<HQ_TANK_RESIDENTS;++i)e.individuals[0][i]={};
-    constexpr unsigned cappedByTime[]={9,20,51};
+    constexpr unsigned cappedByTime[]={19,40,103};
     for(unsigned i=0;i<offlineTierCount;++i){
         e.tank.offlineTier=i+1;
         assert(tankCollectOffline(e,e.tank.offlineAt+72*3600)==cappedByTime[i]);
     }
     uint8_t wire[tankProgressBytes];tankProgress(e,wire);
-    assert(wire[77]==3 && wire[81]==25 && wire[88]==12 && wire[95]==64);
+    assert(wire[57]==16 && wire[58]==24 && wire[59]==32 && wire[60]==40);
+    assert(wire[77]==3 && wire[81]==25 && wire[88]==12 && wire[95]==128);
     assert(wire[96]==30 && wire[97]==24);
 }
 

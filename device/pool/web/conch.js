@@ -42,6 +42,17 @@
           <button type="button" data-id="xzRetry" hidden>重新检查</button>
         </section>
 
+        <section class="card conch-wake" data-id="wakeSettings" hidden>
+          <label class="conch-wake-label">
+            <span>
+              <strong>语音唤醒</strong>
+              <small id="conch-wake-help">说「神奇海螺」打开对话。关闭后仍可后倾设备或点「开始对话」。</small>
+            </span>
+            <input type="checkbox" role="switch" data-id="wakeSwitch" aria-label="语音唤醒" aria-describedby="conch-wake-help" disabled>
+          </label>
+          <small data-id="wakeSettingStatus" role="status">正在读取设备设置…</small>
+        </section>
+
         <details class="card conch-details" data-id="guide">
           <summary>小智 AI 配置引导</summary>
           <ol class="conch-steps">
@@ -58,7 +69,7 @@
             </li>
             <li data-id="guideTest">
               <h3>试一次对话和唤醒</h3>
-              <p>回到本页，点「开始对话」。等设备显示「正在聆听」，问「一加一等于几？」。听到回答后结束对话，回鱼缸说「神奇海螺」，再问一次。</p>
+              <p>回到本页，点「开始对话」。等设备显示「正在聆听」，问「一加一等于几？」。听到回答后结束对话，打开「语音唤醒」，回鱼缸说「神奇海螺」，再问一次。</p>
               <p>如果按钮能对话，语音诊断也能识别唤醒词，但说唤醒词后没有开启对话，请检查鱼缸配套的小智服务补丁。</p>
             </li>
           </ol>
@@ -100,6 +111,7 @@
     const el = Object.fromEntries(Array.from(section.querySelectorAll('[data-id]'), node => [node.dataset.id, node]));
     let active = true;
     let micJob, micUrl;
+    el.wakeSettings.hidden = typeof api.wake !== "function";
     el.micPanel.hidden = typeof api.microphone !== "function";
     el.diagnostics.hidden = el.micPanel.hidden && typeof api.wake !== "function";
     async function cancelMic(job) {
@@ -176,6 +188,36 @@
     };
     let xzTimer, xzPending, xzActing = false, guideSeen = false;
     let wakeTimer, wakeBusy = false;
+    let voiceWakeEnabled, wakeSaving = false;
+    function showWakeSetting(enabled) {
+      const known = typeof enabled === "boolean";
+      if (voiceWakeEnabled !== enabled || el.wakeSwitch.disabled) {
+        el.wakeSettingStatus.textContent = known ? (enabled ? "已开启" : "已关闭") : "设备未返回唤醒设置。";
+      }
+      voiceWakeEnabled = enabled;
+      el.wakeSwitch.checked = enabled === true;
+      el.wakeSwitch.disabled = !known;
+    }
+    el.wakeSwitch.onchange = async () => {
+      const enabled = el.wakeSwitch.checked;
+      wakeSaving = true;
+      el.wakeSwitch.disabled = true;
+      el.wakeSettingStatus.textContent = "正在保存…";
+      try {
+        if (xzPending) await xzPending.catch(() => {});
+        if (!active) return;
+        const response = await api.wake("set", enabled);
+        if (response.enabled !== enabled) throw Error("Voice wake setting did not apply");
+        if (active) showWakeSetting(response.enabled);
+      } catch {
+        if (active) {
+          showWakeSetting(voiceWakeEnabled);
+          el.wakeSettingStatus.textContent = "未能保存，请重试。";
+        }
+      } finally {
+        wakeSaving = false;
+      }
+    };
     async function wake(action = "status") {
       if (!active || wakeBusy || !api.online() || !api.wake) return;
       wakeBusy = true;
@@ -222,6 +264,10 @@
     function offline() {
       el.xzAction.hidden = el.xzConfig.hidden = true;
       el.xzRetry.hidden = false;
+      if (!wakeSaving) {
+        el.wakeSwitch.disabled = true;
+        el.wakeSettingStatus.textContent = "暂时无法连接设备。";
+      }
       setStatus('暂时无法读取设备状态', '确认浏览器与 HoloCubic 在同一局域网，并保持鱼缸运行。');
     }
     async function xzStatus() {
@@ -231,10 +277,14 @@
         scheduleStatus();
         return;
       }
+      const readWakeSetting = !wakeSaving;
       xzPending = api.xiaozhi('status');
       try {
         const state = await xzPending;
-        if (active && !xzActing) showXiaozhi(state);
+        if (active && !xzActing) {
+          if (readWakeSetting && !wakeSaving) showWakeSetting(state.wakeEnabled);
+          showXiaozhi(state);
+        }
         if (active && el.diagnostics.open && el.wakePanel.hidden) wake();
       } catch {
         if (active && !xzActing) offline();
@@ -280,6 +330,7 @@
         talking ? '对话使用 HoloCubic 的麦克风和扬声器。' :
         ['timeout', 'connection-failed', 'start-failed'].includes(state.state)
           ? '检查设备能否访问互联网，再点「开始对话」重试。'
+          : state.wakeEnabled === false ? '语音唤醒已关闭。可后倾设备或点击「开始对话」。'
           : '对着设备说「神奇海螺」，等它开始聆听后再提问。');
     }
     el.xzAction.onclick = async () => {

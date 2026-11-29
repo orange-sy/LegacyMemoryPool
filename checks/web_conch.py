@@ -29,17 +29,22 @@ PAGE = r"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
   };
   let board = {installed:false, running:false, active:false, state:'idle', activation:''};
   let online = true, actions = [], wakeCalls = [], micCalls = [];
+  let wakeEnabled = true, rejectWakeWrite = false;
   const api = {
     online: () => online,
     xiaozhi: async action => {
       if (action === 'start') { actions.push(action); board.active = true; board.state = 'listening'; }
       if (action === 'stop') { actions.push(action); board.active = false; board.state = 'idle'; }
-      return {...board};
+      return {...board, wakeEnabled};
     },
-    wake: async action => {
+    wake: async (action, enabled) => {
       wakeCalls.push(action);
+      if (action === 'set') {
+        if (rejectWakeWrite) throw Error('write failed');
+        wakeEnabled = enabled;
+      }
       return {state: action === 'test' ? 'listening' : action === 'stop' ? 'ready' :
-        wakeCalls.includes('test') ? 'matched' : 'ready'};
+        wakeCalls.includes('test') ? 'matched' : 'ready', enabled: wakeEnabled};
     },
     microphone: async action => {
       micCalls.push(action);
@@ -71,13 +76,22 @@ PAGE = r"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
   board.activation = 'done';
   await wait(() => !el('xzAction').hidden);
   check(current('guideTest'), '未切换到验收步骤');
+  check(!el('wakeSwitch').disabled && el('wakeSwitch').checked, '未显示设备的唤醒设置');
+  check(!el('diagnostics').open && !wakeCalls.length, '诊断应折叠并按需检查模型');
+  rejectWakeWrite = true;
+  el('wakeSwitch').click();
+  await wait(() => el('wakeSettingStatus').textContent.includes('未能保存'));
+  check(el('wakeSwitch').checked && !el('wakeSwitch').disabled, '保存失败时应恢复设备上的设置');
+  rejectWakeWrite = false;
+  el('wakeSwitch').click();
+  await wait(() => el('wakeSettingStatus').textContent === '已关闭');
+  check(!el('wakeSwitch').checked && wakeEnabled === false, '关闭状态未写入设备');
   el('xzAction').click();
   await wait(() => el('xzAction').textContent === '结束对话');
   check(hasStatus('聆听'), '未显示聆听');
   el('xzAction').click();
   await wait(() => el('xzAction').textContent === '开始对话');
   check(actions.join() === 'start,stop', '对话按钮未按顺序提交');
-  check(!el('diagnostics').open && !wakeCalls.length, '诊断应折叠并按需检查模型');
   el('diagnostics').open = true;
   await wait(() => !el('wakePanel').hidden);
   el('wakeTest').click();
@@ -99,6 +113,10 @@ PAGE = r"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
   PoolConch.mount(root,api);
   await wait(() => hasStatus('待机'));
   check(!el('guide').open && !el('diagnostics').open, '已绑定设备的日常页面应保持简洁');
+  check(!el('wakeSwitch').checked && !el('wakeSwitch').disabled, '重新进入应读取已保存的关闭状态');
+  el('wakeSwitch').click();
+  await wait(() => el('wakeSettingStatus').textContent === '已开启');
+  check(wakeEnabled === true, '重新开启未写入设备');
   await fetch('/done', {method:'POST', body:'ok'});
 })().catch(error => fetch('/done', {method:'POST', body:error.message}));
 </script>"""
@@ -138,7 +156,7 @@ def run():
             try:
                 message = result.get(timeout=35)
                 assert message == 'ok', message
-                print('Conch setup, activation, conversation, reconnect, diagnostics and layout passed.')
+                print('Conch setup, activation, wake setting, conversation, reconnect, diagnostics and layout passed.')
             finally:
                 process.terminate()
                 process.wait(timeout=10)

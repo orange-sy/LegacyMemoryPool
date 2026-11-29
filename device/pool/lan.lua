@@ -2,7 +2,7 @@
 return function(core,dir,command,xiaozhi,calibrateLevel,clock,wake,mic,labels,manageSave)
   local id=dir:match("/([^/]+)$") or "pool"
   local urlBase="/"..id.."/"
-  local version=core.collection and "1.0.1" or core.tank and "0.13.0" or "0.12.0"
+  local version=core.collection and "1.0.5" or core.tank and "0.13.0" or "0.12.0"
   local registered,sessions={},{}
   local ip
   local function elapsed(start) return (core.millis()-start)&0xffffffff end
@@ -212,6 +212,7 @@ return function(core,dir,command,xiaozhi,calibrateLevel,clock,wake,mic,labels,ma
       if not xiaozhi then return result("503 Service Unavailable") end
       local info,err=xiaozhi(d.action)
       if not info then return result(err or "400 Bad Request") end
+      if wake then info.wakeEnabled=wake.enabled() end
       return result("200 OK",json.encode(info))
     end)
     post("level",false,function(d)
@@ -225,8 +226,12 @@ return function(core,dir,command,xiaozhi,calibrateLevel,clock,wake,mic,labels,ma
       return result("200 OK",json.encode(info))
     end) end
     if wake then post("wake",false,function(d)
-      if d.action~="status" and d.action~="test" and d.action~="stop" then return result("400 Bad Request") end
-      return result("200 OK",json.encode(wake.request(d.action)))
+      if d.action~="status" and d.action~="test" and d.action~="stop" and d.action~="set" then
+        return result("400 Bad Request")
+      end
+      local info,err=wake.request(d.action,d.enabled)
+      if not info then return result(err) end
+      return result("200 OK",json.encode(info))
     end) end
     if mic then post("microphone",false,function(d)
       if d.action~="start" and d.action~="status" and d.action~="audio" and d.action~="cancel" then return result("400 Bad Request") end

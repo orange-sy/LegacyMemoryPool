@@ -377,8 +377,15 @@ local function manageSave(action,payload,newNames)
   if labels.flush() then pendingLabels=nil end
   return true
 end
+local showingStatus=false
+local function statusPage(show)
+  if showingStatus==show then return end
+  showingStatus=show
+  core.statusPage(show and 1 or 0)
+end
 if httpd and wifi and wifi.sta then
   xz=dofile(dir.."/xiaozhi.lua")(core,function()
+    statusPage(false)
     discardClip();audioMode(nil)
     if core.wakeReset then core.wakeReset() end
     if core.touch then core.touch() end
@@ -398,10 +405,9 @@ if httpd and wifi and wifi.sta then
   lan=dofile(dir.."/lan.lua")(core,dir,applyCommand,xz.request,calibrateLevel,stationClock,wake,voice and voice.mic,
       labels,labels and core.stageSave and manageSave)
 end
-local tiltRegistered=core.statusPage and app.on and app.exit
-local savedOnTiltExit=false
+local tiltRegistered=core.statusPage and app.on
 if tiltRegistered then
-  local showing,armed=false,false
+  local armed=false
   local direction,since,lastSample=0,0,nil
   local holdMs,startAngle,releaseAngle=1000,18,10
   app.on("imu",function(_,roll,pitch,_,_,_,timestamp)
@@ -428,19 +434,22 @@ if tiltRegistered then
     lastSample=timestamp
     if (timestamp-since)&0xffffffff<holdMs then return end
     armed=false
-    if direction>0 then
-      if core.touch then core.touch() end
-      showing=true;core.statusPage(1)
-    elseif xz and xz.active() then
+    if core.touch then core.touch() end
+    if xz and xz.active() then
       xz.request("stop")
-      if core.touch then core.touch() end
-      showing=false;core.statusPage(0)
-    elseif showing then
-      if core.touch then core.touch() end
-      showing=false;core.statusPage(0)
+    elseif showingStatus then
+      if direction<0 then statusPage(false) end
+    elseif direction>0 then
+      statusPage(true)
     else
-      local saved=persist()
-      if app.exit() then savedOnTiltExit=saved==true end
+      local session=xz and xz.request("wake")
+      if not session then
+        core.voiceCaption(xz and "麦克风正在使用" or "海螺服务暂不可用")
+      elseif not session.active then
+        local activation=session.activation
+        local needsSetup=activation=="pending" or activation=="code" or activation=="unactivated"
+        core.voiceCaption(needsSetup and "请先绑定小智" or "海螺服务暂不可用")
+      end
     end
   end)
 end
@@ -448,7 +457,7 @@ local previous
 applyControls=function(enabled)
   if enabled & 1 == 0 and levelCheck.state~="sampling" then previous=nil end
   if enabled & 4 == 0 then discardClip() end
-  local voiceRx=(voice and voice.recording) or (wake and wake.available())
+  local voiceRx=(voice and voice.recording) or (wake and (wake.autoWake() or wake.listening()))
   if (mode=="rx" and enabled & 2 == 0 and not voiceRx) or (mode=="tx" and enabled & 4 == 0) then
     audioMode(nil)
   end
@@ -466,7 +475,7 @@ local function audio(enabled,readMic)
   end
   local testingWake=wake and wake.listening()
   if testingWake or enabled & 2 == 0 then micPeak,micImpulse=nil,0 end
-  local monitoring=wake and wake.available() and xz.ready() and not testingWake
+  local monitoring=wake and wake.autoWake() and xz.ready() and not testingWake
   if enabled & 4 ~= 0 and not testingWake then
     local master=sys and sys.getvolume and sys.getvolume() or 25
     if master<=0 then
@@ -566,7 +575,7 @@ timer:alarm(10,tmr.ALARM_AUTO,function()
     if lan then lan.close() end
     if publishGame then publishGame(true) end
     if xz then xz.close() end
-    if not savedOnTiltExit then persist() end
+    persist()
     ipc.listen("pool",nil)
     if mode then pcall(i2s.stop,0) end
     return

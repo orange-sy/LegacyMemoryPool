@@ -593,6 +593,9 @@ static void paintVoicePanel(uint16_t *pixels,int top,int height,const uint16_t *
     canvas.line(24,131,27,131,questionInk);
     const char *state=states[voicePanel.phase];
     hq::popupText(canvas,33,124,state,hq::popupLine(state,260).end,questionInk,false);
+    constexpr const char *back=u8"前倾或后倾返回";
+    const auto backLine=hq::popupLine(back,140);
+    hq::popupText(canvas,296-backLine.width,124,back,backLine.end,label,false);
     hq::popupText(canvas,24,151,you,hq::popupLine(you,48).end,label,false);
     hq::popupText(canvas,24,193,conch,hq::popupLine(conch,48).end,label,false);
     drawVoiceText(canvas,voicePanel.question,voicePanel.rows,voicePanel.count,voicePanel.first,151,questionInk);
